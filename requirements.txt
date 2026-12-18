@@ -9,5 +9,5 @@ django-cors-headers>=4.4,<5.0
 requests>=2.32,<3.0
 python-dotenv>=1.0,<2.0
 argon2-cffi>=23.1,<26.0          # hachage Argon2id des mots de passe (OWASP A04)
-psycopg[binary]>=3.2,<4.0        # PostgreSQL (DB_ENGINE=postgresql)
+psycopg[binary]>=3.3.10,<4.0        # PostgreSQL (DB_ENGINE=postgresql)
 # mysqlclient>=2.2               # MySQL (DB_ENGINE=mysql) — décommenter puis régénérer le lock
