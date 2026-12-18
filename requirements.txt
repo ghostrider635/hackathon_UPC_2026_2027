@@ -4,7 +4,7 @@
 # Régénérer le lock après modification de ce fichier :
 #     pip-compile --generate-hashes --allow-unsafe -o requirements.lock requirements.txt
 Django>=5.2,<6.0
-djangorestframework>=3.15,<4.0
+djangorestframework>=3.18.3,<4.0
 django-cors-headers>=4.4,<5.0
 requests>=2.32,<3.0
 python-dotenv>=1.0,<2.0
