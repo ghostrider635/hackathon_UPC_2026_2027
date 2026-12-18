@@ -11,8 +11,8 @@ SECRET_KEY = "test-secret-key"
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # tests rapides uniquement
 
-SERVICE_API_KEY = "test-service-key"
-AI_SERVICE_API_KEY = "test-service-key"
+SERVICE_API_KEY = "test-service-key-0123456789abcdef0123"
+AI_SERVICE_API_KEY = SERVICE_API_KEY
 AI_MODE = "mock"
 AI_MOCK_FAIL = False
 AI_EVENTS_MODE = "sync"
@@ -22,3 +22,8 @@ PROTECTED_IPS = ["192.168.10.2", "::1"]
 SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
+DJANGO_ADMIN_ENABLED = True
+# Limites API larges par défaut (testées explicitement dans test_owasp_api_2023.py)
+API_THROTTLE_RATES = {scope: "10000/minute" for scope in API_THROTTLE_RATES}  # noqa: F405
+AI_CIRCUIT_FAILURE_THRESHOLD = 0  # disjoncteur IA désactivé par défaut en test
+ADMIN_ALLOWED_IPS = []

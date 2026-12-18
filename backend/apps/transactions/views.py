@@ -10,6 +10,7 @@ from apps.core.authentication import BankSessionAuthentication
 from apps.core.enums import TransactionStatus
 from apps.core.exceptions import BusinessRuleError, NotFoundError
 from apps.core.permissions import IsBankClient
+from apps.core.throttling import IdentityRateThrottle, TransferThrottle
 from apps.core.utils import get_client_ip
 
 from .models import Transaction
@@ -35,6 +36,7 @@ class TransferCreateView(APIView):
 
     authentication_classes = [BankSessionAuthentication]
     permission_classes = [IsBankClient]
+    throttle_classes = [IdentityRateThrottle, TransferThrottle]  # OWASP API6 : flux sensible
 
     def post(self, request):
         key = request.headers.get("Idempotency-Key", "")
@@ -107,3 +109,8 @@ class TransferCollectionView(TransferListView):
     """GET /api/client/transfers (liste) — POST /api/client/transfers (création)."""
 
     post = TransferCreateView.post
+
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [IdentityRateThrottle(), TransferThrottle()]
+        return super().get_throttles()

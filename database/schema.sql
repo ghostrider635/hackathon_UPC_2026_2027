@@ -119,6 +119,12 @@ CREATE TRIGGER audit_logs_no_mutation BEFORE UPDATE OR DELETE ON audit_logs FOR 
 --
 CREATE TABLE "notifications" ("id" uuid NOT NULL PRIMARY KEY, "recipient_type" varchar(8) NOT NULL, "title" varchar(150) NOT NULL, "message" text NOT NULL, "severity" varchar(16) NOT NULL, "related_type" varchar(32) NOT NULL, "related_id" varchar(64) NOT NULL, "is_read" boolean NOT NULL, "created_at" timestamp with time zone NOT NULL, "customer_id" uuid NULL);
 
+-- ---------------------------------------------------------------- security.0002_alter_securityevent_event_type
+--
+-- Alter field event_type on securityevent
+--
+-- (no-op)
+
 -- ---------------------------------------------------------------- transactions.0002_append_only_triggers
 
                 CREATE OR REPLACE FUNCTION ledger_entries_append_only() RETURNS trigger AS $$

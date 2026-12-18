@@ -12,7 +12,7 @@ from django.db import close_old_connections
 
 from apps.ai_integration.services import event_dispatcher
 from apps.security.services import verification_service
-from apps.transactions.services import transaction_service
+from apps.transactions.services import integrity_service, transaction_service
 
 
 class Command(BaseCommand):
@@ -26,8 +26,10 @@ class Command(BaseCommand):
             expired = verification_service.expire_overdue()
             analyses = transaction_service.retry_pending_analyses()
             outbox = event_dispatcher.flush_pending()
+            integrity = integrity_service.run_full_check(alert=True)  # OWASP A08
             self.stdout.write(
-                f"[maintenance] vérifications expirées={expired} analyses={analyses} outbox={outbox}"
+                f"[maintenance] vérifications expirées={expired} analyses={analyses} outbox={outbox} "
+                f"intégrité={'OK' if integrity['valid'] else 'VIOLATION'}"
             )
             if not options["loop"]:
                 break

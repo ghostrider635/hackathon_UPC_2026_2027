@@ -25,7 +25,8 @@ les contrats JSON, les endpoints d'intégration et un **simulateur IA** pour tra
 ├── database/                      schema.sql (généré), README
 ├── docs/API_CONTRACT.md           contrat banque ↔ IA ↔ frontend
 ├── frontend/                      ← réservé au frontend (voir frontend/README.md)
-├── tests/                         62 tests d'intégration (pytest)
+├── tests/                         105 tests d'intégration, dont 43 tests OWASP Top 10:2025
+├── docs/SECURITY.md               couverture OWASP Top 10:2025 + checklist de production
 ├── tools/mock_ai_server.py        simulateur HTTP du moteur IA (:5001)
 ├── tools/export_schema.py         export DDL sans base active
 ├── .env.example
@@ -40,7 +41,8 @@ Correspondance avec l'architecture cible : `routes` → `urls.py` · `controller
 ```bash
 python -m venv .venv
 .venv/Scripts/activate                 # Linux/macOS : source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock   # dépendances vérifiées par hash
+pip install -r requirements-dev.txt                 # tests + pip-audit (dev uniquement)
 cp .env.example .env                   # adapter DB_*, SERVICE_API_KEY, AI_BASE_URL
 
 cd backend
@@ -55,11 +57,15 @@ Pour travailler **sans l'Ordinateur 2**, deux options :
 - `AI_MODE=http` + `AI_BASE_URL=http://localhost:5001` + `python tools/mock_ai_server.py --auto-act` : simulateur HTTP
   qui rappelle aussi `/api/actions/execute`, pour démontrer la boucle agentique complète.
 
-### Tests
+### Tests & sécurité
 
 ```bash
-pytest          # SQLite en mémoire, IA simulée — aucune dépendance externe
+pytest                                                    # SQLite en mémoire, IA simulée
+pip-audit -r requirements.lock --require-hashes --disable-pip   # vulnérabilités connues (OWASP A03)
+cd backend && python manage.py check --deploy --tag syanbank   # configuration (OWASP A02)
 ```
+
+La couverture OWASP Top 10:2025 est décrite dans [docs/SECURITY.md](docs/SECURITY.md).
 
 ### Flux d'un virement
 

@@ -56,6 +56,7 @@ class Account(models.Model):
             models.CheckConstraint(condition=Q(daily_transfer_limit__gte=0), name="accounts_limit_non_negative"),
             models.CheckConstraint(condition=Q(status__in=AccountStatus.values), name="accounts_status_valid"),
         ]
+        permissions = [("change_account_status", "Modifier le statut d'un compte (ACTIVE/RESTRICTED/BLOCKED)")]
 
     @property
     def masked_number(self) -> str:
@@ -90,6 +91,7 @@ class BankSession(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(status__in=SessionStatus.values), name="bank_sessions_status_valid"),
         ]
+        permissions = [("revoke_bank_session", "Révoquer une session bancaire")]
 
     def __str__(self) -> str:
         return f"Session {self.id} ({self.status})"

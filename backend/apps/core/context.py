@@ -21,3 +21,22 @@ class RequestIdLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = current_request_id() or "-"
         return True
+
+
+class LogInjectionFilter(logging.Filter):
+    """OWASP A05/A09 — neutralise CR/LF et caractères de contrôle (forge de lignes de log)."""
+
+    _TABLE = {i: f"\\x{i:02x}" for i in range(32) if i not in (9,)}
+    _TABLE.update({10: "\\n", 13: "\\r"})
+
+    def _clean(self, value):
+        return value.translate(self._TABLE) if isinstance(value, str) else value
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = self._clean(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._clean(a) for a in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {k: self._clean(v) for k, v in record.args.items()}
+        return True

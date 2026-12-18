@@ -9,6 +9,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -23,7 +24,7 @@ from apps.core.enums import (
     RiskLevel,
     SecurityEventType,
 )
-from apps.core.exceptions import RateLimitedError
+from apps.core.exceptions import AccountLockedError, RateLimitedError
 from apps.core.utils import redact
 from apps.security.models import Incident, RateLimitRule, SecurityEvent
 
@@ -77,6 +78,90 @@ def record_event(
 
         event_dispatcher.enqueue_cyber_analysis(event)
     return event
+
+
+def record_event_throttled(dedupe_key: str, event_type: str, severity: str, *, window_seconds: int = 60,
+                           alert_admins: bool = False, **kwargs) -> SecurityEvent | None:
+    """OWASP A09 — journalise sans se laisser inonder : au plus un événement par clé et par fenêtre."""
+    if not cache.add(f"sev:{dedupe_key}", 1, window_seconds):
+        return None
+    event = record_event(event_type, severity, **kwargs)
+    if alert_admins:
+        from apps.notifications.services import notification_service
+
+        notification_service.notify_admins(
+            f"Alerte sécurité : {event_type}", f"Source {kwargs.get('ip')} sur {kwargs.get('path', '')}",
+            severity=severity, related_type="SECURITY_EVENT", related_id=event.pk,
+        )
+    return event
+
+
+# --------------------------------------------------------------------------- #
+# OWASP A07 — protection anti brute-force générique (tous comptes, y compris
+# inexistants ou administrateurs : pas d'énumération par différence de réponse)
+# --------------------------------------------------------------------------- #
+def _login_keys(username: str, ip: str | None) -> tuple[str, str, str]:
+    user_key = (username or "").strip().lower()[:150]
+    return f"login:fail:user:{user_key}", f"login:lock:user:{user_key}", f"login:fail:ip:{ip}"
+
+
+def check_login_allowed(username: str, ip: str | None) -> None:
+    _, lock_key, ip_key = _login_keys(username, ip)
+    if ip and (cache.get(ip_key) or 0) >= settings.LOGIN_IP_MAX_FAILURES:
+        record_event_throttled(
+            f"login-ip:{ip}", SecurityEventType.LOGIN_IP_THROTTLED, RiskLevel.HIGH, ip=ip, path="/api/auth/login",
+            details={"failures_window": cache.get(ip_key), "limit": settings.LOGIN_IP_MAX_FAILURES},
+        )
+        raise RateLimitedError("Trop de tentatives de connexion depuis cette source")
+    if cache.get(lock_key):
+        raise AccountLockedError()
+
+
+def register_login_failure(username: str, ip: str | None) -> int:
+    fail_key, lock_key, ip_key = _login_keys(username, ip)
+    window = settings.LOGIN_IP_WINDOW_MINUTES * 60
+    for key in (fail_key, ip_key):
+        cache.add(key, 0, window)
+        try:
+            cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, window)
+    failures = cache.get(fail_key) or 0
+    if failures >= settings.LOGIN_MAX_ATTEMPTS:
+        cache.set(lock_key, 1, settings.LOGIN_LOCK_MINUTES * 60)
+    return failures
+
+
+def clear_login_failures(username: str) -> None:
+    fail_key, lock_key, _ = _login_keys(username, None)
+    cache.delete_many([fail_key, lock_key])
+
+
+# --------------------------------------------------------------------------- #
+# OWASP API6 — anti-énumération des numéros de compte (flux « virement »)
+# --------------------------------------------------------------------------- #
+def _lookup_key(customer) -> str:
+    return f"benef-miss:{customer.pk}"
+
+
+def ensure_beneficiary_lookup_allowed(customer, *, ip: str | None, user=None) -> None:
+    misses = cache.get(_lookup_key(customer)) or 0
+    if misses >= settings.BENEFICIARY_LOOKUP_MAX_FAILURES:
+        record_event_throttled(
+            f"benef-enum:{customer.pk}", SecurityEventType.BENEFICIARY_ENUMERATION, RiskLevel.HIGH,
+            ip=ip, user=user, window_seconds=settings.BENEFICIARY_LOOKUP_WINDOW_MINUTES * 60,
+            details={"customer_id": str(customer.pk), "unknown_beneficiaries": misses},
+        )
+        raise RateLimitedError("Trop de bénéficiaires inconnus : réessayez plus tard")
+
+
+def register_beneficiary_miss(customer) -> None:
+    key = _lookup_key(customer)
+    cache.add(key, 0, settings.BENEFICIARY_LOOKUP_WINDOW_MINUTES * 60)
+    try:
+        cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, settings.BENEFICIARY_LOOKUP_WINDOW_MINUTES * 60)
 
 
 # --------------------------------------------------------------------------- #

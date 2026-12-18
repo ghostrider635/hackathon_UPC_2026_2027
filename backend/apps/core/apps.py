@@ -6,3 +6,6 @@ class CoreConfig(AppConfig):
     name = "apps.core"
     label = "core"
     verbose_name = "Socle commun"
+
+    def ready(self) -> None:
+        from . import checks  # noqa: F401  (enregistre les contrôles de configuration OWASP A02)

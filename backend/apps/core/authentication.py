@@ -50,9 +50,46 @@ class ServiceAPIKeyAuthentication(BaseAuthentication):
         expected = settings.SERVICE_API_KEY
         if not expected:
             raise AuthenticationFailed("Authentification inter-services non configurée (SERVICE_API_KEY)")
-        if not hmac.compare_digest(token.encode(), expected.encode()):
+        # OWASP API2 — rotation : clé courante + anciennes clés tolérées pendant la transition.
+        # Toutes les comparaisons sont effectuées (temps constant, pas de court-circuit).
+        candidates = [expected, *settings.SERVICE_API_KEYS_PREVIOUS]
+        matches = [hmac.compare_digest(token.encode(), key.encode()) for key in candidates if key]
+        if not any(matches):
             raise AuthenticationFailed("Clé de service invalide")
+        if not matches[0]:
+            import logging
+
+            logging.getLogger(__name__).warning("Appel de service avec une clé en fin de rotation")
+        if settings.REQUIRE_SIGNED_SERVICE_REQUESTS:
+            self._verify_signature(request, expected)
         return ServicePrincipal("ai-engine"), None
+
+    @staticmethod
+    def _verify_signature(request, key: str) -> None:
+        """OWASP A08 — intégrité + anti-rejeu des requêtes de l'IA."""
+        from django.core.cache import cache
+
+        from apps.core import signing
+
+        raw = request._request
+        signature = raw.headers.get(signing.SIGNATURE_HEADER)
+        error = signing.verify(
+            key, raw.headers.get(signing.TIMESTAMP_HEADER), signature, raw.method, raw.get_full_path(), raw.body,
+            settings.SIGNATURE_MAX_SKEW_SECONDS,
+        )
+        if error is None and not cache.add(f"sig:{signature}", 1, settings.SIGNATURE_MAX_SKEW_SECONDS * 2):
+            error = "SIGNATURE_REPLAYED"
+        if error:
+            from apps.core.enums import RiskLevel, SecurityEventType
+            from apps.core.utils import get_client_ip
+            from apps.security.services import security_service
+
+            ip = get_client_ip(raw)
+            security_service.record_event_throttled(
+                f"sig:{ip}:{error}", SecurityEventType.INVALID_SIGNATURE, RiskLevel.CRITICAL, ip=ip,
+                path=raw.path[:255], details={"reason": error}, alert_admins=True,
+            )
+            raise AuthenticationFailed(f"Signature de requête invalide ({error})")
 
     def authenticate_header(self, request) -> str:
         return 'Bearer realm="service"'
@@ -65,7 +102,11 @@ class BankSessionAuthentication(BaseAuthentication):
             return None
         from apps.accounts.services.session_service import resolve_session
 
-        session = resolve_session(token)
+        from apps.core.utils import get_client_ip
+
+        session = resolve_session(
+            token, ip=get_client_ip(request._request), user_agent=request.META.get("HTTP_USER_AGENT", "")
+        )
         if session is None or not session.user.is_active:
             raise AuthenticationFailed("Session invalide, expirée ou révoquée")
         return session.user, session

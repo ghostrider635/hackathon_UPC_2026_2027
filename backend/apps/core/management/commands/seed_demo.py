@@ -25,6 +25,12 @@ DEMO_CLIENTS = [
 ]
 
 
+OPERATOR_PERMISSIONS = [
+    "approve_transaction", "retry_transaction_analysis", "change_account_status",
+    "revoke_bank_session", "manage_incident", "flush_outbox",
+]
+
+
 class Command(BaseCommand):
     help = "Crée un administrateur et des clients/comptes de démonstration."
 
@@ -40,6 +46,19 @@ class Command(BaseCommand):
         if created:
             admin.set_password(options["admin_password"])
             admin.save()
+
+        # OWASP API5 — rôles back-office séparés : opérateur (écriture) / analyste (lecture seule)
+        from django.contrib.auth.models import Group, Permission
+
+        operators, _ = Group.objects.get_or_create(name="Opérateurs risque")
+        operators.permissions.set(Permission.objects.filter(codename__in=OPERATOR_PERMISSIONS))
+        for username, group in (("operateur", operators), ("analyste", None)):
+            staff, created = User.objects.get_or_create(username=username, defaults={"is_staff": True})
+            if created:
+                staff.set_password(options["admin_password"])
+                staff.save()
+            if group:
+                staff.groups.add(group)
 
         for username, ref, name, accounts in DEMO_CLIENTS:
             user, created = User.objects.get_or_create(username=username, defaults={"first_name": name.split()[0]})
@@ -58,7 +77,9 @@ class Command(BaseCommand):
                 )
 
         self.stdout.write(self.style.SUCCESS("Données de démonstration prêtes."))
-        self.stdout.write(f"  admin / {options['admin_password']}  (back-office /api/admin/*)")
+        self.stdout.write(f"  admin / {options['admin_password']}  (superadmin, back-office complet)")
+        self.stdout.write(f"  operateur / {options['admin_password']}  (back-office : lecture + actions)")
+        self.stdout.write(f"  analyste / {options['admin_password']}  (back-office : lecture seule)")
         for username, ref, _, accounts in DEMO_CLIENTS:
             nums = ", ".join(f"{a[0]} [{a[3]}]" for a in accounts)
             self.stdout.write(f"  {username} / {options['password']}  {ref} -> {nums}")

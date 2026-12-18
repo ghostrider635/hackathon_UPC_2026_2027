@@ -15,7 +15,13 @@ from .conftest import PASSWORD, login, transfer
 def test_health():
     response = APIClient().get("/health")
     assert response.status_code == 200
-    assert response.data["checks"]["database"] == "up"
+    assert response.json() == {"status": "ok"}  # OWASP API8 : rien d'autre en public
+
+
+def test_health_details_for_service(service_client):
+    response = service_client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["checks"]["database"] == "up"
 
 
 def test_login_lockout_and_cyber_events(alice, fake_ai, settings):
@@ -73,7 +79,10 @@ def test_invalid_ai_contract_is_rejected(data):
         parse_fraud_response(data)
 
 
-def test_global_rate_limit(settings):
+def test_global_rate_limit(settings, monkeypatch):
+    from apps.core.middleware import security as security_middleware
+
+    monkeypatch.setattr(security_middleware.time, "time", lambda: 1_800_000_000.0)  # fenêtre figée
     settings.RATE_LIMIT_PER_MINUTE = 3
     client = APIClient(REMOTE_ADDR="10.3.3.3")
     codes = [client.get("/api/client/me").status_code for _ in range(4)]

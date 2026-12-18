@@ -50,6 +50,10 @@ class Transaction(models.Model):
             models.CheckConstraint(condition=Q(status__in=TransactionStatus.values), name="transactions_status_valid"),
         ]
         indexes = [models.Index(fields=["source_account", "created_at"]), models.Index(fields=["status", "created_at"])]
+        permissions = [
+            ("approve_transaction", "Approuver ou rejeter un virement en attente"),
+            ("retry_transaction_analysis", "Relancer l'analyse IA d'un virement"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.reference} {self.amount} {self.currency} ({self.status})"

@@ -33,6 +33,35 @@ def _error(code: str, message: str, status: int, request, details=None, headers=
     return response
 
 
+class AdminSurfaceMiddleware:
+    """
+    OWASP A01 — réduit la surface d'administration :
+    * /django-admin/ désactivé hors DEBUG (DJANGO_ADMIN_ENABLED) ;
+    * /django-admin/ et /api/admin/ limités à ADMIN_ALLOWED_IPS si renseigné.
+    Répond 404 (et non 403) pour ne pas révéler l'existence de la surface.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = request.path
+        is_django_admin = path.startswith("/django-admin/")
+        if is_django_admin and not settings.DJANGO_ADMIN_ENABLED:
+            return _error("NOT_FOUND", "Ressource introuvable", 404, request)
+        if (is_django_admin or path.startswith("/api/admin/")) and settings.ADMIN_ALLOWED_IPS:
+            ip = get_client_ip(request)
+            if ip not in settings.ADMIN_ALLOWED_IPS:
+                from apps.security.services import security_service
+
+                security_service.record_event_throttled(
+                    f"admin-ip:{ip}", SecurityEventType.ACCESS_DENIED, RiskLevel.HIGH, ip=ip, path=path[:255],
+                    details={"reason": "ADMIN_IP_NOT_ALLOWED"},
+                )
+                return _error("NOT_FOUND", "Ressource introuvable", 404, request)
+        return self.get_response(request)
+
+
 class IPRateLimitMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
@@ -45,7 +74,11 @@ class IPRateLimitMiddleware:
 
         from apps.security.services import security_service
 
-        rule = security_service.active_rate_limit_rule(RateLimitScope.IP, ip)
+        try:
+            rule = security_service.active_rate_limit_rule(RateLimitScope.IP, ip)
+        except Exception:  # noqa: BLE001 — OWASP A10 : fail closed si le contrôle est indisponible
+            logger.exception("Contrôle de rate limit indisponible")
+            return _error("SERVICE_UNAVAILABLE", "Service temporairement indisponible", 503, request)
         if rule is not None:
             return _error(
                 "RATE_LIMITED", "Source temporairement limitée", 429, request,

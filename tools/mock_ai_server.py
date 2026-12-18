@@ -116,15 +116,28 @@ def _execute_actions(bank_url: str, api_key: str, analysis: dict) -> None:
             "reason": rec.get("reason", "Recommandation IA (mock)"),
             "parameters": rec.get("parameters", {}),
         }
+        data = json.dumps(body).encode()
         request = urllib.request.Request(
-            f"{bank_url.rstrip('/')}/api/actions/execute", data=json.dumps(body).encode(), method="POST",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            f"{bank_url.rstrip('/')}/api/actions/execute", data=data, method="POST",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
+                     **_sign(api_key, "POST", "/api/actions/execute", data)},
         )
         try:
             with urllib.request.urlopen(request, timeout=5) as response:
                 sys.stderr.write(f"[mock-ai] action {body['action_type']} -> {response.read().decode()[:300]}\n")
         except Exception as exc:  # noqa: BLE001
             sys.stderr.write(f"[mock-ai] action {body['action_type']} en échec : {exc}\n")
+
+
+def _sign(key: str, method: str, path: str, body: bytes) -> dict:
+    """Signature HMAC compatible avec backend/apps/core/signing.py (OWASP A08)."""
+    import hashlib
+    import time
+
+    ts = str(int(time.time()))
+    material = f"{ts}.{method}.{path}.{hashlib.sha256(body).hexdigest()}"
+    return {"X-SyAnBank-Timestamp": ts,
+            "X-SyAnBank-Signature": hmac.new(key.encode(), material.encode(), hashlib.sha256).hexdigest()}
 
 
 def make_server(host: str, port: int, api_key: str, **kwargs) -> ThreadingHTTPServer:

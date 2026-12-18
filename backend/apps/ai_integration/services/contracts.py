@@ -10,7 +10,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+import re
+
 from apps.core.enums import ActionType, AIDecision, RiskLevel
+from apps.core.utils import clean_text
+
+_ANALYSIS_ID = re.compile(r"^[A-Za-z0-9._:\-]{1,64}$")
 
 
 class AIUnavailableError(Exception):
@@ -65,11 +70,19 @@ def _enum(value: Any, allowed: list[str], name: str) -> str:
 
 
 def _str_list(value: Any, name: str) -> list[str]:
+    """OWASP API10 — chaînes tierces : typées, bornées (20 × 120 car.), assainies."""
     if value is None:
         return []
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise AIContractError(f"{name} doit être une liste de chaînes")
-    return value[:20]
+    return [clean_text(v, 120) for v in value[:20]]
+
+
+def _analysis_id(data: dict) -> str:
+    value = str(_require(data, "analysis_id"))
+    if not _ANALYSIS_ID.match(value):
+        raise AIContractError("analysis_id mal formé")
+    return value
 
 
 def parse_fraud_response(data: Any) -> FraudAnalysisResult:
@@ -77,7 +90,7 @@ def parse_fraud_response(data: Any) -> FraudAnalysisResult:
         raise AIContractError("réponse fraude non-objet")
     actions = _str_list(data.get("recommended_actions"), "recommended_actions")
     return FraudAnalysisResult(
-        analysis_id=str(_require(data, "analysis_id"))[:64],
+        analysis_id=_analysis_id(data),
         decision=_enum(_require(data, "decision"), AIDecision.values, "decision"),
         risk_score=_risk_score(_require(data, "risk_score")),
         risk_level=_enum(_require(data, "risk_level"), RiskLevel.values, "risk_level"),
@@ -94,10 +107,10 @@ def parse_cyber_response(data: Any) -> CyberAnalysisResult:
     if not isinstance(actions, list):
         raise AIContractError("recommended_actions doit être une liste")
     return CyberAnalysisResult(
-        analysis_id=str(_require(data, "analysis_id"))[:64],
+        analysis_id=_analysis_id(data),
         risk_score=_risk_score(_require(data, "risk_score")),
         risk_level=_enum(_require(data, "risk_level"), RiskLevel.values, "risk_level"),
-        threat_type=str(data.get("threat_type") or "")[:64],
+        threat_type=clean_text(data.get("threat_type") or "", 64),
         recommended_actions=[a for a in actions if isinstance(a, dict)][:20],
         raw=data,
     )

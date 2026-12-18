@@ -46,3 +46,4 @@ class OutboundEvent(models.Model):
     class Meta:
         db_table = "outbound_events"
         ordering = ["created_at"]
+        permissions = [("flush_outbox", "Forcer la livraison des événements vers l'IA")]

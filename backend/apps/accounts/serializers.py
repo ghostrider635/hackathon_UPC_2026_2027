@@ -1,14 +1,16 @@
 from rest_framework import serializers
 
+from apps.core.serializers import StrictInputSerializer
+
 from apps.core.enums import AccountStatus
 
 from .models import Account, BankSession
 
 
-class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=150)
+class LoginSerializer(StrictInputSerializer):
+    username = serializers.RegexField(r"^[\w.@+-]{1,150}$")
     password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
-    device_id = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
+    device_id = serializers.RegexField(r"^[A-Za-z0-9\-_.:]{0,128}$", required=False, allow_blank=True, default="")
 
 
 class AccountSerializer(serializers.ModelSerializer):
@@ -35,6 +37,6 @@ class SessionSerializer(serializers.ModelSerializer):
                   "revoked_at", "revoked_reason"]
 
 
-class AccountStatusUpdateSerializer(serializers.Serializer):
+class AccountStatusUpdateSerializer(StrictInputSerializer):
     status = serializers.ChoiceField(choices=AccountStatus.choices)
     reason = serializers.CharField(max_length=255)

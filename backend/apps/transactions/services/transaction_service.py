@@ -155,8 +155,10 @@ def initiate_transfer(req: TransferRequest) -> tuple[Transaction, bool]:
     source = Account.objects.filter(pk=req.source_account_id, customer=customer).first()
     if source is None:
         raise NotFoundError("Compte source introuvable")
+    security_service.ensure_beneficiary_lookup_allowed(customer, ip=req.client_ip, user=req.user)
     destination = Account.objects.filter(account_number=req.destination_account_number).first()
     if destination is None:
+        security_service.register_beneficiary_miss(customer)  # OWASP API6
         raise NotFoundError("Compte bénéficiaire introuvable")
     if destination.pk == source.pk:
         raise BusinessRuleError("Les comptes source et bénéficiaire doivent être différents", code="SAME_ACCOUNT")
@@ -214,7 +216,10 @@ def run_fraud_analysis(tx: Transaction) -> Transaction:
     started = time.monotonic()
     try:
         result = get_ai_client().analyze_fraud(payload)
-    except AIUnavailableError as exc:
+    except Exception as exc:  # noqa: BLE001 — OWASP A10 : toute anomalie => repli sûr (aucun débit)
+        if not isinstance(exc, AIUnavailableError):
+            logger.exception("Erreur inattendue pendant l'analyse IA de %s", tx.reference)
+            exc = AIUnavailableError(f"erreur inattendue : {exc.__class__.__name__}")
         AIAnalysis.objects.create(
             analysis_type=AnalysisType.FRAUD, transaction=tx, succeeded=False, request_payload=payload,
             error=str(exc)[:500], latency_ms=int((time.monotonic() - started) * 1000),

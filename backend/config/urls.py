@@ -36,3 +36,9 @@ urlpatterns = [
     path("api/", include((security_urls.service_patterns, "service"))),
     path("api/admin/", include((backoffice_urls.admin_patterns, "backoffice"))),
 ]
+
+# OWASP A10 — erreurs JSON génériques (jamais de page de debug ni de trace)
+handler400 = "apps.core.exceptions.json_400"
+handler403 = "apps.core.exceptions.json_403"
+handler404 = "apps.core.exceptions.json_404"
+handler500 = "apps.core.exceptions.json_500"

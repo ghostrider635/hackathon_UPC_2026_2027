@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.core.serializers import StrictInputSerializer
+
 from apps.core.enums import IncidentStatus, IncidentType, RiskLevel
 
 from .models import Incident, RateLimitRule, SecurityEvent, Verification
@@ -20,7 +22,7 @@ class VerificationSerializer(serializers.ModelSerializer):
         return max(obj.max_attempts - obj.attempts, 0)
 
 
-class VerificationRespondSerializer(serializers.Serializer):
+class VerificationRespondSerializer(StrictInputSerializer):
     decision = serializers.ChoiceField(choices=["CONFIRM", "DENY"])
     code = serializers.RegexField(r"^\d{6}$", required=False, allow_blank=True)
 
@@ -41,12 +43,12 @@ class IncidentSerializer(serializers.ModelSerializer):
                   "security_event", "created_at", "updated_at", "resolved_at"]
 
 
-class IncidentCreateSerializer(serializers.Serializer):
+class IncidentCreateSerializer(StrictInputSerializer):
     """Création d'incident par le moteur IA (POST /api/incidents)."""
 
     incident_type = serializers.ChoiceField(choices=IncidentType.choices)
     risk_level = serializers.ChoiceField(choices=RiskLevel.choices)
-    title = serializers.CharField(max_length=200)
+    title = serializers.RegexField(r"^[^\x00-\x1f\x7f]+$", max_length=200)
     description = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
     ai_analysis_id = serializers.CharField(required=False, allow_blank=True, default="", max_length=64)
     transaction_id = serializers.UUIDField(required=False)
@@ -54,7 +56,7 @@ class IncidentCreateSerializer(serializers.Serializer):
     security_event_id = serializers.UUIDField(required=False)
 
 
-class IncidentStatusSerializer(serializers.Serializer):
+class IncidentStatusSerializer(StrictInputSerializer):
     status = serializers.ChoiceField(choices=IncidentStatus.choices)
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
 

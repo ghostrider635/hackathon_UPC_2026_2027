@@ -4,6 +4,8 @@ from datetime import timedelta
 from django.db.models import Count
 from django.utils import timezone
 from rest_framework import generics, serializers
+
+from apps.core.serializers import StrictInputSerializer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -20,7 +22,8 @@ from apps.audit.services import audit_service
 from apps.core.actors import Actor
 from apps.core.authentication import BankSessionAuthentication
 from apps.core.enums import INCIDENT_OPEN_STATUSES, IncidentStatus, NotificationRecipient, OutboundStatus
-from apps.core.permissions import IsBankAdmin
+from apps.core.permissions import HasBankPermission, IsBankAdmin
+from apps.core.throttling import AdminHeavyThrottle, IdentityRateThrottle
 from apps.core.utils import get_client_ip
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
@@ -50,14 +53,32 @@ class FilteredListView(AdminMixin, generics.ListAPIView):
     filter_fields: tuple[str, ...] = ()
 
     def get_queryset(self):
+        """OWASP A10 — filtre validé : valeur hors énumération / mal formée => 400, jamais 500."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from rest_framework.exceptions import ValidationError
+
         qs = super().get_queryset()
+        model = qs.model
         for name in self.filter_fields:
-            if value := self.request.query_params.get(name):
-                qs = qs.filter(**{name: value})
+            value = self.request.query_params.get(name)
+            if not value:
+                continue
+            field = model._meta.get_field(name)
+            try:
+                cleaned = field.to_python(value)
+                if field.choices and cleaned not in {c[0] for c in field.choices}:
+                    raise DjangoValidationError("choix invalide")
+                if name.endswith("_ip"):
+                    from django.core.validators import validate_ipv46_address
+
+                    validate_ipv46_address(cleaned)
+            except DjangoValidationError as exc:
+                raise ValidationError({name: "Valeur de filtre invalide"}) from exc
+            qs = qs.filter(**{name: cleaned})
         return qs
 
 
-class ReasonSerializer(serializers.Serializer):
+class ReasonSerializer(StrictInputSerializer):
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
 
 
@@ -107,6 +128,9 @@ class AIStatusView(AdminMixin, APIView):
 
 
 class OutboxFlushView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("ai_integration.flush_outbox")]
+    throttle_classes = [IdentityRateThrottle, AdminHeavyThrottle]
+
     def post(self, request):
         return Response(event_dispatcher.flush_pending())
 
@@ -127,12 +151,16 @@ class TransactionDetailView(AdminMixin, generics.RetrieveAPIView):
 
 
 class TransactionRetryAnalysisView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("transactions.retry_transaction_analysis")]
+
     def post(self, request, transaction_id):
         tx = transaction_service.retry_analysis(transaction_id)
         return Response(AdminTransactionSerializer(tx).data)
 
 
 class TransactionApproveView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("transactions.approve_transaction")]
+
     def post(self, request, transaction_id):
         data = ReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -142,6 +170,8 @@ class TransactionApproveView(AdminMixin, APIView):
 
 
 class TransactionRejectView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("transactions.approve_transaction")]
+
     def post(self, request, transaction_id):
         data = ReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -161,6 +191,8 @@ class AccountListView(FilteredListView):
 
 
 class AccountStatusView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("accounts.change_account_status")]
+
     def post(self, request, account_id):
         data = AccountStatusUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -171,6 +203,8 @@ class AccountStatusView(AdminMixin, APIView):
 
 
 class SessionRevokeView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("accounts.revoke_bank_session")]
+
     def post(self, request, session_id):
         data = ReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -190,6 +224,8 @@ class IncidentListView(FilteredListView):
 
 
 class IncidentStatusView(AdminMixin, APIView):
+    permission_classes = [HasBankPermission("security.manage_incident")]
+
     def patch(self, request, incident_id):
         data = IncidentStatusSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -244,5 +280,18 @@ class AuditLogListView(FilteredListView):
 
 
 class AuditVerifyView(AdminMixin, APIView):
+    throttle_classes = [IdentityRateThrottle, AdminHeavyThrottle]
+
     def get(self, request):
         return Response(audit_service.verify_chain())
+
+
+class IntegrityView(AdminMixin, APIView):
+    """OWASP A08 — contrôle d'intégrité global : chaîne d'audit + réconciliation du grand livre."""
+
+    throttle_classes = [IdentityRateThrottle, AdminHeavyThrottle]
+
+    def get(self, request):
+        from apps.transactions.services import integrity_service
+
+        return Response(integrity_service.run_full_check(alert=False))

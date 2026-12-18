@@ -14,6 +14,9 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -34,7 +37,8 @@ from apps.core.enums import (
     VerificationStatus,
 )
 from apps.core.enums import ActionType as A
-from apps.core.exceptions import DomainError, IdempotencyConflictError, NotFoundError
+from apps.core.enums import RiskLevel, SecurityEventType
+from apps.core.exceptions import DomainError, IdempotencyConflictError, NotFoundError, PolicyViolationError
 from apps.core.utils import fingerprint, parse_uuid
 from apps.notifications.models import Notification
 from apps.notifications.services import notification_service
@@ -133,8 +137,16 @@ def probe_state(target_type: str, target_id: str) -> dict:
 # --------------------------------------------------------------------------- #
 # Handlers : effectuent l'action PUIS relisent l'état réel
 # --------------------------------------------------------------------------- #
+def _guard_privileged(user) -> None:
+    """OWASP A01/A06 — un agent IA ne peut pas neutraliser les comptes d'administration."""
+    if user.is_staff or user.is_superuser:
+        raise PolicyViolationError("Cible privilégiée : action réservée à un administrateur humain",
+                                   code="PROTECTED_TARGET")
+
+
 def _revoke_session(req: ActionRequest, params: dict, actor: Actor) -> Outcome:
     session = _resolve(BankSession, req.target_id, None, "Session")
+    _guard_privileged(session.user)
     session_service.revoke_session(session.pk, reason=req.reason, actor=actor)
     session.refresh_from_db()
     return Outcome(session.status != SessionStatus.ACTIVE, {"session_id": str(session.pk), "status": session.status})
@@ -142,6 +154,7 @@ def _revoke_session(req: ActionRequest, params: dict, actor: Actor) -> Outcome:
 
 def _revoke_all_sessions(req: ActionRequest, params: dict, actor: Actor) -> Outcome:
     customer = _customer(req.target_type, req.target_id)
+    _guard_privileged(customer.user)
     revoked = session_service.revoke_all_sessions(customer.user, reason=req.reason, actor=actor)
     remaining = BankSession.objects.filter(user=customer.user, status=SessionStatus.ACTIVE).count()
     return Outcome(remaining == 0, {"customer_id": str(customer.pk), "revoked_count": revoked, "active_sessions": remaining})
@@ -241,6 +254,26 @@ HANDLERS: dict[str, Callable[[ActionRequest, dict, Actor], Outcome]] = {
 }
 
 
+def _circuit_breaker() -> None:
+    """
+    OWASP A06 — limite le rayon d'impact d'un agent IA compromis ou défaillant :
+    au-delà de AI_ACTION_MAX_PER_MINUTE actions, les suivantes sont refusées et les admins alertés.
+    """
+    limit = settings.AI_ACTION_MAX_PER_MINUTE
+    if limit <= 0:
+        return
+    recent = AgentAction.objects.filter(created_at__gte=timezone.now() - timedelta(minutes=1)).count()
+    if recent > limit:
+        security_service.record_event_throttled(
+            "agent-circuit-breaker", SecurityEventType.AGENT_ACTION_THROTTLED, RiskLevel.CRITICAL,
+            details={"actions_last_minute": recent, "limit": limit}, alert_admins=True,
+        )
+        raise PolicyViolationError(
+            "Disjoncteur : trop d'actions IA sur la dernière minute", code="ACTION_RATE_EXCEEDED",
+            details={"limit": limit},
+        )
+
+
 # --------------------------------------------------------------------------- #
 # Point d'entrée
 # --------------------------------------------------------------------------- #
@@ -269,6 +302,7 @@ def execute(req: ActionRequest) -> tuple[AgentAction, bool]:
     actor = Actor.ai(req.requested_by)
     outcome: Outcome | None = None
     try:
+        _circuit_breaker()
         params = policies.check(req.action_type, req.target_type, req.target_id, req.reason, req.parameters)
         with transaction.atomic():
             outcome = HANDLERS[req.action_type](req, params, actor)

@@ -88,6 +88,8 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "apps.core.middleware.request_id.RequestIdMiddleware",
+    "apps.core.middleware.security_headers.SecurityHeadersMiddleware",
+    "apps.core.middleware.security.AdminSurfaceMiddleware",
     "apps.core.middleware.security.IPRateLimitMiddleware",
     "apps.core.middleware.security.SuspiciousInputMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -164,6 +166,13 @@ else:
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# OWASP A04 — hachage des mots de passe : Argon2id en premier, PBKDF2 en repli (migration transparente)
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
@@ -199,6 +208,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "apps.core.exceptions.api_exception_handler",
+    # OWASP API4 — plafond par identité sur toute l'API (+ scopes par flux sensible, voir vues)
+    "DEFAULT_THROTTLE_CLASSES": ["apps.core.throttling.IdentityRateThrottle"],
     "COERCE_DECIMAL_TO_STRING": True,
     "UNAUTHENTICATED_USER": None,
 }
@@ -215,26 +226,65 @@ CORS_ALLOW_HEADERS = (
 )
 CORS_EXPOSE_HEADERS = ("x-request-id", "idempotent-replayed")
 
-# En-têtes de sécurité
+# --------------------------------------------------------------------------- #
+# OWASP A02 — configuration sécurisée (en-têtes, TLS, tailles de requête)
+# --------------------------------------------------------------------------- #
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
-SECURE_REFERRER_POLICY = "same-origin"
+SESSION_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE = "Strict"
+SECURE_REFERRER_POLICY = "no-referrer"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+# Derrière un reverse proxy TLS : SECURE_PROXY_SSL_HEADER_ENABLED=true
+if env_bool("SECURE_PROXY_SSL_HEADER_ENABLED", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 if not DEBUG:
     SESSION_COOKIE_SECURE = env_bool("SECURE_COOKIES", True)
     CSRF_COOKIE_SECURE = env_bool("SECURE_COOKIES", True)
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", False)
+    SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", 0)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", False)
+    SECURE_HSTS_PRELOAD = False
+# Le réseau de démo (192.168.10.0/24) est en HTTP : HTTPS/HSTS doivent être activés
+# explicitement quand un TLS existe. Ces avertissements sont donc acquittés ici.
+SILENCED_SYSTEM_CHECKS = env_list("SILENCED_SYSTEM_CHECKS", "security.W004,security.W008")
+
+# OWASP A10 — bornes de ressources (anti-DoS / payloads anormaux)
+DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("DATA_UPLOAD_MAX_MEMORY_SIZE", 64 * 1024)
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 200
+JSON_MAX_DEPTH = env_int("JSON_MAX_DEPTH", 8)
+
+# OWASP API4/API6 — limites par identité et par flux métier sensible (format DRF : n/second|minute|hour|day)
+API_THROTTLE_RATES = {
+    "identity": env("THROTTLE_IDENTITY", "300/minute"),
+    "login": env("THROTTLE_LOGIN", "10/minute"),
+    "transfer": env("THROTTLE_TRANSFER", "10/minute"),
+    "verification": env("THROTTLE_VERIFICATION", "10/minute"),
+    "agent_action": env("THROTTLE_AGENT_ACTION", "120/minute"),
+    "admin_heavy": env("THROTTLE_ADMIN_HEAVY", "6/minute"),
+}
+# OWASP API6 — anti-énumération des numéros de compte via les virements
+BENEFICIARY_LOOKUP_MAX_FAILURES = env_int("BENEFICIARY_LOOKUP_MAX_FAILURES", 10)
+BENEFICIARY_LOOKUP_WINDOW_MINUTES = env_int("BENEFICIARY_LOOKUP_WINDOW_MINUTES", 60)
+
+# OWASP A01 — surface d'administration
+DJANGO_ADMIN_ENABLED = env_bool("DJANGO_ADMIN_ENABLED", DEBUG)
+ADMIN_ALLOWED_IPS = env_list("ADMIN_ALLOWED_IPS", "")  # vide = toutes (à restreindre en prod)
 
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "filters": {"request_id": {"()": "apps.core.context.RequestIdLogFilter"}},
+    "filters": {
+        "request_id": {"()": "apps.core.context.RequestIdLogFilter"},
+        "safe": {"()": "apps.core.context.LogInjectionFilter"},  # OWASP A05/A09
+    },
     "formatters": {
         "default": {"format": "%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s"},
     },
     "handlers": {
-        "console": {"class": "logging.StreamHandler", "formatter": "default", "filters": ["request_id"]},
+        "console": {"class": "logging.StreamHandler", "formatter": "default", "filters": ["request_id", "safe"]},
     },
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
 }
@@ -244,6 +294,8 @@ LOGGING = {
 # --------------------------------------------------------------------------- #
 # Clé attendue sur les appels ENTRANTS (IA -> banque : /api/actions/*, /api/incidents)
 SERVICE_API_KEY = env("SERVICE_API_KEY", "")
+# OWASP API2 — rotation sans coupure : anciennes clés encore acceptées pendant la transition
+SERVICE_API_KEYS_PREVIOUS = env_list("SERVICE_API_KEYS_PREVIOUS", "")
 # Clé utilisée sur les appels SORTANTS (banque -> IA). Par défaut identique.
 AI_SERVICE_API_KEY = env("AI_SERVICE_API_KEY", SERVICE_API_KEY)
 AI_BASE_URL = env("AI_BASE_URL", "http://localhost:5001")
@@ -253,6 +305,17 @@ AI_TIMEOUT_SECONDS = env_float("AI_TIMEOUT_SECONDS", 5.0)
 AI_EVENT_TIMEOUT_SECONDS = env_float("AI_EVENT_TIMEOUT_SECONDS", 3.0)
 AI_EVENTS_MODE = (env("AI_EVENTS_MODE", "async") or "async").lower()  # async | sync
 AI_OUTBOX_MAX_ATTEMPTS = env_int("AI_OUTBOX_MAX_ATTEMPTS", 10)
+# OWASP A04 — TLS vers l'IA : chemin d'un bundle CA (certificat auto-signé du LAN), sinon CA système
+AI_TLS_CA_BUNDLE = env("AI_TLS_CA_BUNDLE")
+# OWASP A08 — signature HMAC des requêtes inter-services (anti-altération / anti-rejeu)
+AI_SIGN_REQUESTS = env_bool("AI_SIGN_REQUESTS", False)  # sortant : banque -> IA
+REQUIRE_SIGNED_SERVICE_REQUESTS = env_bool("REQUIRE_SIGNED_SERVICE_REQUESTS", False)  # entrant : IA -> banque
+SIGNATURE_MAX_SKEW_SECONDS = env_int("SIGNATURE_MAX_SKEW_SECONDS", 300)
+# OWASP API10 — disjoncteur sur les APPELS vers l'IA (évite d'attendre un timeout à chaque virement)
+AI_CIRCUIT_FAILURE_THRESHOLD = env_int("AI_CIRCUIT_FAILURE_THRESHOLD", 3)
+AI_CIRCUIT_OPEN_SECONDS = env_int("AI_CIRCUIT_OPEN_SECONDS", 30)
+# OWASP A06 — disjoncteur : nombre max d'actions IA par minute (limite le rayon d'impact d'une IA compromise)
+AI_ACTION_MAX_PER_MINUTE = env_int("AI_ACTION_MAX_PER_MINUTE", 60)
 
 ALL_ACTION_TYPES = [
     "REVOKE_SESSION",
@@ -278,6 +341,13 @@ PROTECTED_IPS = env_list("PROTECTED_IPS", "127.0.0.1,::1")
 DEFAULT_CURRENCY = env("DEFAULT_CURRENCY", "USD")
 DEFAULT_DAILY_TRANSFER_LIMIT = Decimal(env("DEFAULT_DAILY_TRANSFER_LIMIT", "10000.00"))
 SESSION_TTL_MINUTES = env_int("SESSION_TTL_MINUTES", 30)
+# OWASP A07 — gestion de session renforcée
+ADMIN_SESSION_TTL_MINUTES = env_int("ADMIN_SESSION_TTL_MINUTES", 15)
+SESSION_ABSOLUTE_TTL_HOURS = env_int("SESSION_ABSOLUTE_TTL_HOURS", 8)
+MAX_ACTIVE_SESSIONS = env_int("MAX_ACTIVE_SESSIONS", 5)
+ADMIN_SESSION_IP_BINDING = env_bool("ADMIN_SESSION_IP_BINDING", True)
+LOGIN_IP_MAX_FAILURES = env_int("LOGIN_IP_MAX_FAILURES", 20)
+LOGIN_IP_WINDOW_MINUTES = env_int("LOGIN_IP_WINDOW_MINUTES", 15)
 LOGIN_MAX_ATTEMPTS = env_int("LOGIN_MAX_ATTEMPTS", 5)
 LOGIN_LOCK_MINUTES = env_int("LOGIN_LOCK_MINUTES", 15)
 VERIFICATION_TTL_MINUTES = env_int("VERIFICATION_TTL_MINUTES", 10)

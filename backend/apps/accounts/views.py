@@ -7,6 +7,7 @@ from apps.core.actors import Actor
 from apps.core.authentication import BankSessionAuthentication
 from apps.core.enums import SessionStatus
 from apps.core.permissions import IsBankClient
+from apps.core.throttling import IdentityRateThrottle, LoginThrottle
 from apps.core.utils import get_client_ip
 
 from .models import Account
@@ -19,6 +20,7 @@ class LoginView(APIView):
 
     authentication_classes: list = []
     permission_classes = [AllowAny]
+    throttle_classes = [IdentityRateThrottle, LoginThrottle]  # OWASP API4/API6
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)

@@ -8,7 +8,8 @@ from apps.core.authentication import BankSessionAuthentication, ServiceAPIKeyAut
 from apps.core.enums import Origin
 from apps.core.exceptions import NotFoundError
 from apps.core.permissions import IsBankClient, IsService
-from apps.core.utils import get_client_ip
+from apps.core.throttling import IdentityRateThrottle, VerificationThrottle
+from apps.core.utils import clean_text, get_client_ip
 from apps.transactions.models import Transaction
 
 from .models import Incident, SecurityEvent, Verification
@@ -43,6 +44,7 @@ class ClientVerificationRespondView(APIView):
 
     authentication_classes = [BankSessionAuthentication]
     permission_classes = [IsBankClient]
+    throttle_classes = [IdentityRateThrottle, VerificationThrottle]  # OWASP API6 : anti brute-force OTP
 
     def post(self, request, verification_id):
         serializer = VerificationRespondSerializer(data=request.data)
@@ -87,7 +89,8 @@ class ServiceIncidentCreateView(APIView):
         customer = _get(Customer, "customer_id", "Client") or (tx.source_account.customer if tx else None)
         incident = security_service.open_incident(
             incident_type=data["incident_type"], risk_level=data["risk_level"], origin=Origin.AI,
-            title=data["title"], description=data["description"], transaction_obj=tx, customer=customer,
+            # OWASP API10 — contenu produit par l'IA : assaini avant stockage / affichage back-office
+            title=clean_text(data["title"], 200), description=clean_text(data["description"], 5000, allow_newlines=True), transaction_obj=tx, customer=customer,
             security_event=_get(SecurityEvent, "security_event_id", "Événement"),
             ai_analysis_id=data["ai_analysis_id"], actor=Actor.ai(),
         )

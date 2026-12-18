@@ -2,17 +2,22 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.core.serializers import StrictInputSerializer
+
 from apps.core.enums import Channel, VerificationStatus
 
 from .models import LedgerEntry, Transaction
 
 
-class TransferCreateSerializer(serializers.Serializer):
+class TransferCreateSerializer(StrictInputSerializer):
     source_account_id = serializers.UUIDField()
-    destination_account_number = serializers.CharField(max_length=34)
+    destination_account_number = serializers.RegexField(r"^[A-Z0-9\-]{6,34}$", max_length=34)
     amount = serializers.DecimalField(max_digits=18, decimal_places=2, min_value=Decimal("0.01"))
-    currency = serializers.CharField(max_length=3, min_length=3, required=False)
-    description = serializers.CharField(max_length=140, required=False, allow_blank=True, default="")
+    currency = serializers.RegexField(r"^[A-Z]{3}$", required=False)
+    description = serializers.RegexField(
+        r"^[^\x00-\x1f\x7f<>]*$", max_length=140, required=False, allow_blank=True, default="",
+        error_messages={"invalid": "Caractères de contrôle ou balises interdits"},
+    )
     channel = serializers.ChoiceField(choices=Channel.choices, required=False, default=Channel.WEB)
 
 

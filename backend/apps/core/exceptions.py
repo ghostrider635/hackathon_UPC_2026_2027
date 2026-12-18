@@ -119,11 +119,56 @@ _DRF_CODES = {
 }
 
 
+_SENSITIVE_PREFIXES = ("/api/admin/", "/api/actions/", "/api/incidents")
+
+
+def _log_access_failure(exc, request) -> None:
+    """OWASP A09 — journalise les échecs d'authentification/autorisation sur les surfaces sensibles."""
+    if request is None:
+        return
+    path = getattr(request, "path", "") or ""
+    if not path.startswith(_SENSITIVE_PREFIXES):
+        return
+    from apps.core.enums import RiskLevel, SecurityEventType
+    from apps.core.utils import get_client_ip
+    from apps.security.services import security_service
+
+    ip = get_client_ip(request)
+    service_surface = path.startswith(("/api/actions/", "/api/incidents"))
+    if isinstance(exc, drf_exceptions.AuthenticationFailed) and service_surface:
+        event_type, severity = SecurityEventType.INVALID_SERVICE_CREDENTIALS, RiskLevel.CRITICAL
+    elif isinstance(exc, (drf_exceptions.NotAuthenticated, drf_exceptions.AuthenticationFailed)):
+        event_type, severity = SecurityEventType.ACCESS_DENIED, RiskLevel.MEDIUM
+    else:  # PermissionDenied : utilisateur authentifié sans le rôle requis
+        event_type, severity = SecurityEventType.ACCESS_DENIED, RiskLevel.HIGH
+    security_service.record_event_throttled(
+        f"{event_type}:{ip}", event_type, severity, ip=ip, path=path[:255],
+        details={"reason": exc.__class__.__name__, "method": getattr(request, "method", "")},
+        alert_admins=severity == RiskLevel.CRITICAL,
+    )
+
+
 def api_exception_handler(exc, context):
     request = context.get("request")
 
+    if isinstance(exc, (drf_exceptions.NotAuthenticated, drf_exceptions.AuthenticationFailed,
+                        drf_exceptions.PermissionDenied)):
+        try:
+            _log_access_failure(exc, request)
+        except Exception:  # noqa: BLE001 — la journalisation ne doit pas masquer la réponse
+            logger.exception("Journalisation d'échec d'accès impossible")
+
     if isinstance(exc, DomainError):
         return Response(_error_body(exc.code, exc.message, exc.details, request), status=exc.status_code)
+
+    # OWASP A10 — conditions anormales de requête : refus explicite, jamais une 500
+    from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
+
+    if isinstance(exc, RequestDataTooBig):
+        return Response(_error_body("PAYLOAD_TOO_LARGE", "Requête trop volumineuse", {}, request), status=413)
+    if isinstance(exc, SuspiciousOperation):
+        logger.warning("Requête suspecte rejetée : %s", exc.__class__.__name__)
+        return Response(_error_body("BAD_REQUEST", "Requête invalide", {}, request), status=400)
 
     response = exception_handler(exc, context)
     if response is not None:
@@ -138,3 +183,30 @@ def api_exception_handler(exc, context):
 
     logger.exception("Erreur non gérée dans l'API")
     return Response(_error_body("INTERNAL_ERROR", "Erreur interne", {}, request), status=500)
+
+
+# --------------------------------------------------------------------------- #
+# OWASP A10 — réponses JSON génériques hors DRF (aucune trace, aucune page HTML)
+# --------------------------------------------------------------------------- #
+def json_404(request, exception=None):
+    from django.http import JsonResponse
+
+    return JsonResponse(_error_body("NOT_FOUND", "Ressource introuvable", {}, request), status=404)
+
+
+def json_500(request):
+    from django.http import JsonResponse
+
+    return JsonResponse(_error_body("INTERNAL_ERROR", "Erreur interne", {}, request), status=500)
+
+
+def json_400(request, exception=None):
+    from django.http import JsonResponse
+
+    return JsonResponse(_error_body("BAD_REQUEST", "Requête invalide", {}, request), status=400)
+
+
+def json_403(request, exception=None):
+    from django.http import JsonResponse
+
+    return JsonResponse(_error_body("FORBIDDEN", "Accès refusé", {}, request), status=403)

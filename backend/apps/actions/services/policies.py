@@ -62,9 +62,12 @@ def check(action_type: str, target_type: str, target_id: str, reason: str, param
     elif action_type == A.MONITOR_ACCOUNT:
         params["duration_hours"] = _int_param(parameters, "duration_hours", 24, settings.ACTION_MAX_MONITOR_HOURS)
     elif action_type in (A.NOTIFY_CLIENT, A.NOTIFY_ADMIN):
-        message = str(parameters.get("message") or reason)[:500]
+        from apps.core.utils import clean_text
+
+        message = clean_text(parameters.get("message") or reason, 500)  # OWASP API10
         severity = parameters.get("severity", RiskLevel.MEDIUM)
         if severity not in RiskLevel.values:
             raise PolicyViolationError("Sévérité invalide", code="INVALID_PARAMETER")
-        params.update({"message": message, "severity": severity, "title": str(parameters.get("title") or "Alerte sécurité")[:150]})
+        params.update({"message": message, "severity": severity,
+                       "title": clean_text(parameters.get("title") or "Alerte sécurité", 150)})
     return params

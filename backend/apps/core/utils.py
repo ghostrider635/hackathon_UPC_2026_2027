@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from typing import Any
 
@@ -33,6 +34,22 @@ def canonical_json(data: Any) -> str:
 
 def fingerprint(data: Any) -> str:
     return sha256_hex(canonical_json(data))
+
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
+
+
+def clean_text(value, max_length: int, *, allow_newlines: bool = False) -> str:
+    """
+    OWASP API10 — assainit un texte reçu d'une API tierce (IA) avant stockage/affichage :
+    caractères de contrôle et de bidi-override retirés, balises neutralisées, longueur bornée.
+    """
+    text = str(value if value is not None else "")
+    text = _CONTROL_CHARS.sub("", text)
+    if not allow_newlines:
+        text = text.replace("\r", " ").replace("\n", " ")
+    text = text.replace("<", "‹").replace(">", "›")
+    return text[:max_length].strip()
 
 
 def mask_account_number(number: str) -> str:

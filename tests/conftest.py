@@ -12,7 +12,7 @@ from apps.ai_integration.services.contracts import AIUnavailableError, CyberAnal
 from apps.core.enums import AccountStatus
 
 PASSWORD = "Test-Password-2026!"
-SERVICE_KEY = "test-service-key"
+SERVICE_KEY = "test-service-key-0123456789abcdef0123"
 
 
 class FakeAIClient(ai_module.BaseAIClient):
@@ -111,8 +111,16 @@ def alice_client(alice):
 
 @pytest.fixture
 def admin_client():
-    get_user_model().objects.create_user(username="admin", password=PASSWORD, is_staff=True)
+    # Super-administrateur : toutes les permissions fonctionnelles (OWASP API5)
+    get_user_model().objects.create_user(username="admin", password=PASSWORD, is_staff=True, is_superuser=True)
     return client_for("admin", ip="10.0.0.99")
+
+
+@pytest.fixture
+def analyst_client():
+    """Staff en lecture seule : aucune permission d'écriture back-office."""
+    get_user_model().objects.create_user(username="analyste", password=PASSWORD, is_staff=True)
+    return client_for("analyste", ip="10.0.0.98")
 
 
 @pytest.fixture

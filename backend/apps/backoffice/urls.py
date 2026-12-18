@@ -22,4 +22,5 @@ admin_patterns = [
     path("notifications", v.AdminNotificationListView.as_view(), name="notifications"),
     path("audit", v.AuditLogListView.as_view(), name="audit"),
     path("audit/verify", v.AuditVerifyView.as_view(), name="audit-verify"),
+    path("integrity", v.IntegrityView.as_view(), name="integrity"),
 ]

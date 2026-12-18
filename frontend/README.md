@@ -8,7 +8,7 @@ Le backend expose une API REST JSON. Tu n'as rien à modifier côté backend pou
 ```bash
 # à la racine du dépôt
 python -m venv .venv && .venv/Scripts/activate      # Windows (Linux/macOS : source .venv/bin/activate)
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env    # puis mettre DB_ENGINE=sqlite et AI_MODE=mock pour travailler hors ligne
 cd backend
 python manage.py migrate
@@ -37,7 +37,15 @@ const { token, user } = await r.json();          // user.is_admin => écrans bac
 headers: { Authorization: `Bearer ${token}` }
 ```
 
-Un `401` signifie que la session a expiré ou a été révoquée (y compris par un agent IA) : redirige alors vers le login.
+Un `401` signifie que la session a expiré ou a été révoquée : redirige alors vers le login. Les causes possibles :
+- inactivité (30 min, ou 15 min pour un admin) ;
+- durée maximale de 8 h atteinte ;
+- plus de 5 sessions ouvertes ;
+- révocation par un agent IA ;
+- changement d'IP pour un admin.
+
+Garde le jeton **en mémoire**, pas dans `localStorage`, pour limiter son exposition en cas de XSS.
+Envoie toujours `Content-Type: application/json`. Les corps de plus de 64 Ko sont refusés (`413`).
 
 ## Virement (points importants)
 

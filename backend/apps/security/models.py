@@ -57,6 +57,7 @@ class Incident(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(status__in=IncidentStatus.values), name="incidents_status_valid"),
         ]
+        permissions = [("manage_incident", "Changer le statut d'un incident")]
 
 
 class RateLimitRule(models.Model):

@@ -19,6 +19,8 @@
 | Traçabilité | `X-Request-ID` accepté et renvoyé ; propagé sur les appels sortants |
 | Idempotence | `Idempotency-Key` (virements) ; `action_id` (actions IA) |
 | Score de risque | 🔒 `risk_score` ∈ **[0, 100]** (décimal, 2 décimales) |
+| Signature (option) | 🔒 `X-SyAnBank-Timestamp` + `X-SyAnBank-Signature`, voir §0.1 |
+| Limites | corps ≤ 64 Ko (`413`), profondeur JSON ≤ 8, `parameters` d'action ≤ 2 Ko / profondeur 4 |
 
 **Format d'erreur uniforme**
 
@@ -26,6 +28,19 @@
 { "error": { "code": "INSUFFICIENT_FUNDS", "message": "Solde insuffisant", "details": {} },
   "request_id": "e2cc03a6340f401cbd93eea19db33575" }
 ```
+
+### 0.1 Signature HMAC des requêtes inter-services (OWASP A08) 🔒 À FIGER
+
+Activée par `AI_SIGN_REQUESTS=true` (banque → IA) et `REQUIRE_SIGNED_SERVICE_REQUESTS=true` (IA → banque).
+Elle s'ajoute au Bearer, elle ne le remplace pas.
+
+```
+X-SyAnBank-Timestamp: 1797606000                       # epoch, en secondes
+X-SyAnBank-Signature: hex(HMAC_SHA256(SERVICE_API_KEY, "<timestamp>.<METHOD>.<path>.<sha256_hex(body)>"))
+```
+`path` est le chemin avec sa query string (ex. `/api/actions/execute`). Un écart d'horloge de plus de 300 s, une signature
+déjà vue (rejeu) ou un corps modifié donnent `401`, plus un événement `INVALID_SIGNATURE` CRITICAL.
+Implémentation de référence en Python : [backend/apps/core/signing.py](../backend/apps/core/signing.py).
 
 Codes HTTP : `400` validation · `401` authentification · `403` interdit/politique · `404` introuvable ·
 `409` conflit d'état / idempotence · `422` règle métier · `423` accès verrouillé · `429` limité · `503` indisponible.
@@ -45,7 +60,7 @@ Codes HTTP : `400` validation · `401` authentification · `403` interdit/politi
 | Action (statut) | `PENDING`, `SUCCESS`, `FAILED` |
 | Vérification | `PENDING`, `CONFIRMED`, `DENIED`, `EXPIRED` |
 | Cible d'action | `SESSION`, `CUSTOMER`, `ACCOUNT`, `TRANSACTION`, `IP`, `INCIDENT` |
-| Événement sécurité | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `LOGIN_WHILE_LOCKED`, `SUSPICIOUS_INPUT`, `RATE_LIMITED`, `TRANSFER_VELOCITY`, `SESSION_ANOMALY` |
+| Événement sécurité | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `LOGIN_WHILE_LOCKED`, `SUSPICIOUS_INPUT`, `RATE_LIMITED`, `TRANSFER_VELOCITY`, `SESSION_ANOMALY`, `LOGIN_IP_THROTTLED`, `INVALID_SERVICE_CREDENTIALS`, `INVALID_SIGNATURE`, `ACCESS_DENIED`, `AGENT_ACTION_THROTTLED`, `INTEGRITY_VIOLATION` |
 
 Source : [backend/apps/core/enums.py](../backend/apps/core/enums.py).
 
@@ -249,8 +264,9 @@ Un agent ne peut **que restreindre** : aucune action ne débite, ne crédite, ne
 }
 ```
 `status = SUCCESS` **si et seulement si** `verified = true`, c'est-à-dire si l'état réel de la cible a été relu en base après exécution.
-Codes d'erreur possibles : `POLICY_DENIED`, `PROTECTED_TARGET`, `INVALID_PARAMETER`, `TARGET_NOT_FOUND`,
-`INVALID_TRANSITION`, `NOT_VERIFIED`, `INTERNAL_ERROR`. Un payload mal formé (enum inconnue…) renvoie `400`.
+Codes d'erreur possibles : `POLICY_DENIED`, `PROTECTED_TARGET` (IP protégée, ou session/compte **administrateur**),
+`INVALID_PARAMETER`, `TARGET_NOT_FOUND`, `INVALID_TRANSITION`, `NOT_VERIFIED`, `ACTION_RATE_EXCEEDED`
+(disjoncteur : plus de `AI_ACTION_MAX_PER_MINUTE` actions par minute), `INTERNAL_ERROR`. Un payload mal formé (enum inconnue…) renvoie `400`.
 
 ### 3.2 `GET /api/actions/{action_id}`
 Retourne la même structure (réconciliation après timeout côté IA).
@@ -295,7 +311,9 @@ La vue client n'expose ni `risk_score`, ni `ai_decision`, ni les motifs de l'ana
 `GET /api/admin/accounts?status=` · `POST /api/admin/accounts/{id}/status` `{status, reason}` ·
 `POST /api/admin/sessions/{id}/revoke` · `GET /api/admin/incidents?status=&incident_type=&risk_level=` ·
 `PATCH /api/admin/incidents/{id}` `{status, note}` · `GET /api/admin/security-events` · `GET /api/admin/rate-limits` ·
-`GET /api/admin/agent-actions` · `GET /api/admin/notifications` · `GET /api/admin/audit` · `GET /api/admin/audit/verify`.
+`GET /api/admin/agent-actions` · `GET /api/admin/notifications` · `GET /api/admin/audit` · `GET /api/admin/audit/verify` ·
+`GET /api/admin/integrity` (chaîne d'audit + réconciliation du grand livre).
+Les sessions admin durent 15 min et sont liées à l'IP : un changement d'IP entraîne la révocation.
 
 `approve` est l'**intervention humaine** prévue quand l'IA est en panne. Elle passe par les mêmes contrôles bancaires sous verrou que l'IA.
 
@@ -310,3 +328,5 @@ La vue client n'expose ni `risk_score`, ni `ai_decision`, ni les motifs de l'ana
 5. **Clé partagée** : une seule `SERVICE_API_KEY` dans les deux sens, ou deux clés (`AI_SERVICE_API_KEY` pour le sortant) ?
 6. **Timeout fraude** : 5 s par défaut. Le virement attend la réponse ; au-delà, il passe en `PENDING_ANALYSIS`.
 7. **Déduplication côté IA** des événements livrés *at-least-once* (§2.4, §2.5).
+8. **Signature HMAC** (§0.1) : date d'activation commune ; NTP synchronisé sur les deux machines.
+9. **Nouveaux `event_type` cyber** (§1) : l'IA doit accepter les types inconnus sans échouer.
