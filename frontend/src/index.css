@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tokens RAWSECURE (miroir de tailwind.config.ts) */
+:root {
+  --rs-bg: #0a0a0a;
+  --rs-card: #141414;
+  --rs-raised: #1f1f1f;
+  --rs-border: #2a2a2a;
+  --rs-gold: #ffd400;
+  --rs-gold-hover: #e6bf00;
+  --rs-gold-soft: #fff3a3;
+  --rs-text: #ffffff;
+  --rs-text-muted: #a3a3a3;
+  --rs-success: #22c55e;
+  --rs-warning: #f59e0b;
+  --rs-danger: #ef4444;
+  --rs-critical: #dc2626;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background: var(--rs-bg);
+    color: var(--rs-text);
+  }
+  body {
+    @apply font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--rs-gold);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--rs-gold);
+    color: var(--rs-bg);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--rs-border);
+    border-radius: 999px;
+  }
+}
+
+@layer utilities {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
