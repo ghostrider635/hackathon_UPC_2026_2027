@@ -1,0 +1,36 @@
+# Contrôles de sécurité à chaque push / PR (OWASP A02, A03, A05)
+name: security
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installation vérifiée par hashes
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install pytest pytest-django pip-audit
+      - name: Vulnérabilités connues des dépendances (A03)
+        run: pip-audit -r requirements.lock --require-hashes --disable-pip
+      - name: Tests (dont tests OWASP)
+        run: pytest
+      - name: Inventaire des routes à jour (OWASP API9)
+        run: python tools/api_inventory.py --check
+      - name: Contrôles de configuration de production (A02)
+        working-directory: backend
+        env:
+          DJANGO_DEBUG: "false"
+          DB_ENGINE: sqlite
+          DJANGO_SECRET_KEY: ${{ secrets.CI_DJANGO_SECRET_KEY }}
+          SERVICE_API_KEY: ${{ secrets.CI_SERVICE_API_KEY }}
+          DJANGO_ALLOWED_HOSTS: syanbank.local
+          AI_BASE_URL: https://ai.syanbank.local
+          AI_SIGN_REQUESTS: "true"
+          REQUIRE_SIGNED_SERVICE_REQUESTS: "true"
+          DEMO_OTP_IN_NOTIFICATION: "false"
+        run: python manage.py check --deploy --fail-level ERROR

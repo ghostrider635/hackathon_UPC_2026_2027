@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Env & secrets
+.env
+
+# Django
+db.sqlite3
+staticfiles/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Frontend (géré par le collègue)
+frontend/node_modules/
+frontend/dist/
+frontend/.next/
