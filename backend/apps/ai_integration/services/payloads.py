@@ -26,6 +26,14 @@ def assert_minimized(payload: dict) -> dict:
     return payload
 
 
+def _beneficiary_age_hours(customer, destination, now):
+    from apps.accounts.models import Beneficiary
+
+    created = (Beneficiary.objects.filter(customer=customer, account=destination)
+               .values_list("created_at", flat=True).first())
+    return round((now - created).total_seconds() / 3600, 1) if created else None
+
+
 def _fraud_context(tx) -> dict:
     from apps.security.models import SecurityEvent
     from apps.transactions.models import Transaction
@@ -49,6 +57,8 @@ def _fraud_context(tx) -> dict:
         "new_beneficiary": not outgoing.filter(
             destination_account=tx.destination_account, status=TransactionStatus.COMPLETED
         ).exists(),
+        # Ancienneté du bénéficiaire enregistré (None = pas de bénéficiaire enregistré, ex. paiement commerçant)
+        "beneficiary_added_hours_ago": _beneficiary_age_hours(customer, tx.destination_account, now),
         "failed_logins_24h": SecurityEvent.objects.filter(
             user=customer.user, event_type=SecurityEventType.LOGIN_FAILED, created_at__gte=now - timedelta(hours=24)
         ).count(),

@@ -21,11 +21,13 @@ les contrats JSON, les endpoints d'intégration et un **simulateur IA** pour tra
 │       ├── actions/               POST /api/actions/execute — action_service, policies
 │       ├── audit/                 journal immuable chaîné SHA-256
 │       ├── notifications/         notifications client et admin
-│       └── backoffice/            API admin /api/admin/*
+│       ├── backoffice/            API admin /api/admin/* (utilisateurs, audit, rate limits, approbations)
+│       └── web_api/               couche d'adaptation pour le frontend RawSecure : /api/auth, /api/client,
+│                                  /api/admin (stats, incidents, flux IA), /api/system, /api/demo
 ├── database/                      schema.sql (généré), README
 ├── docs/API_CONTRACT.md           contrat banque ↔ IA ↔ frontend
-├── frontend/                      ← réservé au frontend (voir frontend/README.md)
-├── tests/                         146 tests d'intégration : OWASP Top 10:2025 (43) et API Security Top 10 2023 (40)
+├── frontend/                      frontend RawSecure (React + Vite) — contrat : frontend/docs/API_CONTRACT_FRONTEND.md
+├── tests/                         190 tests : OWASP Top 10:2025, API Security Top 10 2023, contrat frontend (37)
 ├── docs/SECURITY.md               couverture OWASP Top 10:2025 + API Security Top 10 2023 + checklist de production
 ├── docs/API_INVENTORY.md          inventaire généré des routes (tools/api_inventory.py)
 ├── tools/mock_ai_server.py        simulateur HTTP du moteur IA (:5001)
@@ -53,6 +55,22 @@ python manage.py runserver 0.0.0.0:8000
 python manage.py maintenance --loop 15     # second terminal : retry IA, outbox, expiration des OTP
 ```
 
+### Lancer backend + frontend ensemble
+
+```bash
+# 1. Backend (.env : DEMO_MODE=true pour le panneau démo, DJANGO_DEBUG=true)
+cd backend && python manage.py migrate && python manage.py seed_demo && python manage.py runserver 0.0.0.0:8000
+
+# 2. (optionnel) simulateur IA HTTP : AI_MODE=http, AI_BASE_URL=http://localhost:5001
+python tools/mock_ai_server.py --auto-act
+
+# 3. Frontend : créer frontend/.env (non versionné) avec
+#      VITE_USE_MOCKS=false
+#      VITE_API_BASE_URL=http://localhost:8000
+#      VITE_DEMO_MODE=true
+cd frontend && npm ci && npm run dev        # http://localhost:5173
+```
+
 Pour travailler **sans l'Ordinateur 2**, deux options :
 - `AI_MODE=mock` : simulateur in-process (`AI_MOCK_FAIL=true` simule une panne de l'IA) ;
 - `AI_MODE=http` + `AI_BASE_URL=http://localhost:5001` + `python tools/mock_ai_server.py --auto-act` : simulateur HTTP
@@ -69,18 +87,22 @@ cd backend && python manage.py check --deploy --tag syanbank   # configuration (
 
 Les couvertures OWASP Top 10:2025 et OWASP API Security Top 10 2023 sont décrites dans [docs/SECURITY.md](docs/SECURITY.md).
 
-Comptes de démo (`seed_demo`) : clients `alice`, `bob`, `carine` (RESTRICTED), `david` (BLOCKED) ; staff `admin`
-(tous droits), `operateur` (droits d'écriture du back-office), `analyste` (lecture seule).
+Comptes de démo (`seed_demo`, mêmes personas que le frontend) — mot de passe client `RawSecure#2026`, staff `Admin#2026`
+(surchargeables par `DEMO_PASSWORD` / `DEMO_ADMIN_PASSWORD`) :
+clients `gmbuyi` (Grâce Mbuyi, USD + CDF), `pkabongo`, `jmukendi`, `ekasongo`, `nmbala`, `dngalula`,
+`fmwamba` (RESTRICTED), `rnsimba` (BLOCKED) ; 5 commerçants (factures du formulaire de paiement) ;
+staff `admin` (tous droits), `operateur` (écriture back-office), `analyste` (lecture seule).
+Aucun historique de transactions n'est fabriqué : il se construit en utilisant l'application ou le panneau démo.
 
 ### Flux d'un virement
 
 ```
-POST /api/client/transfers (Idempotency-Key)
+POST /api/client/transfers {account_id, beneficiary_id, amount, currency} (Idempotency-Key)
   → contrôles locaux : propriétaire, statut du compte, solde, plafond, rate limit   [aucun débit]
   → Transaction PENDING_ANALYSIS
   → POST {AI}/api/analyze/fraud (payload minimisé, timeout)
        ALLOW   → re-contrôles sous verrou → débit/crédit atomiques + grand livre → COMPLETED (ou FAILED)
-       VERIFY  → PENDING_VERIFICATION + OTP → le client confirme ou refuse
+       VERIFY  → PENDING_VERIFICATION → le client confirme ou refuse avec son mot de passe (step-up)
        SUSPEND → SUSPENDED (revue admin)       REJECT → REJECTED
        IA KO   → reste PENDING_ANALYSIS, admin notifié, retry auto, approbation manuelle possible
 ```

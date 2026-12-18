@@ -13,11 +13,6 @@ class LoginSerializer(StrictInputSerializer):
     device_id = serializers.RegexField(r"^[A-Za-z0-9\-_.:]{0,128}$", required=False, allow_blank=True, default="")
 
 
-class AccountSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Account
-        fields = ["id", "account_number", "label", "currency", "balance", "status", "daily_transfer_limit", "created_at"]
-
 
 class AdminAccountSerializer(serializers.ModelSerializer):
     customer_ref = serializers.CharField(source="customer.customer_ref", read_only=True)

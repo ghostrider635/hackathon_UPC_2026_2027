@@ -6,7 +6,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.core.enums import AccountStatus, SessionStatus
+from apps.core.enums import AccountStatus, BeneficiaryStatus, SessionStatus
 from apps.core.utils import mask_account_number
 
 MONEY = {"max_digits": 18, "decimal_places": 2}
@@ -18,6 +18,8 @@ class Customer(models.Model):
     customer_ref = models.CharField(max_length=32, unique=True)
     full_name = models.CharField(max_length=150)
     phone = models.CharField(max_length=32, blank=True)
+    country = models.CharField(max_length=64, blank=True)
+    city = models.CharField(max_length=64, blank=True)
     failed_login_count = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -67,6 +69,43 @@ class Account(models.Model):
 
     def __str__(self) -> str:
         return f"{self.masked_number} ({self.currency}, {self.status})"
+
+
+class Beneficiary(models.Model):
+    """Bénéficiaire enregistré par un client : seule destination possible d'un virement depuis le frontend."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="beneficiaries")
+    account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name="+")
+    alias = models.CharField(max_length=64)
+    status = models.CharField(max_length=8, choices=BeneficiaryStatus.choices, default=BeneficiaryStatus.ACTIVE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "beneficiaries"
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["customer", "account"], name="beneficiaries_unique_per_customer")]
+
+    def __str__(self) -> str:
+        return f"{self.alias} → {self.account.masked_number}"
+
+
+class Merchant(models.Model):
+    """Commerçant / facturier référencé : destination des paiements (compte bancaire réel)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=120, unique=True)
+    account = models.OneToOneField(Account, on_delete=models.PROTECT, related_name="merchant")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "merchants"
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class BankSession(models.Model):

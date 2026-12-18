@@ -204,7 +204,23 @@ _client: BaseAIClient | None = None
 _lock = threading.Lock()
 
 
+#: Démonstration uniquement (DEMO_MODE) : simule une panne du moteur IA sans toucher à l'Ordinateur 2
+DEMO_AI_DOWN_CACHE_KEY = "demo:ai-forced-down"
+
+
+class _ForcedDownAIClient(BaseAIClient):
+    def _down(self, *args, **kwargs):
+        raise AIUnavailableError("moteur IA rendu indisponible par le mode démonstration")
+
+    health = analyze_fraud = analyze_cyber = send_action_result = send_client_response = _down
+
+
 def get_ai_client() -> BaseAIClient:
+    if settings.DEMO_MODE:
+        from django.core.cache import cache
+
+        if cache.get(DEMO_AI_DOWN_CACHE_KEY):
+            return _ForcedDownAIClient()
     global _client
     if _client is None:
         with _lock:

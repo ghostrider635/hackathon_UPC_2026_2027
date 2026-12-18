@@ -22,6 +22,10 @@ from .conftest import PASSWORD, SERVICE_KEY, client_for, login, make_customer, t
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def make_account_for(username):
+    return Account.objects.get(customer__user__username=username)
+
+
 def events(event_type):
     return SecurityEvent.objects.filter(event_type=event_type)
 
@@ -38,9 +42,33 @@ def strict_rates(settings):
 # API1 — Broken Object Level Authorization
 # --------------------------------------------------------------------------- #
 class TestAPI1BOLA:
-    def test_cannot_list_transactions_of_foreign_account(self, alice, bob, alice_client):
-        assert alice_client.get(f"/api/client/accounts/{bob[1].pk}/transactions").status_code == 404
-        assert alice_client.get(f"/api/client/accounts/{alice[1].pk}/transactions").status_code == 200
+    def test_transaction_list_is_scoped_to_owner(self, alice, bob, alice_client, fake_ai):
+        make_customer("eve", "CUS-E", "ACC-EVE-0001")
+        bob_client = client_for("bob")
+        fake_ai.decision, fake_ai.risk_level = "SUSPEND", "HIGH"
+        hidden = transfer(bob_client, bob[1], make_account_for("eve"), "5.00").data  # Bob -> Ève : invisible pour Alice
+        listed = alice_client.get("/api/client/transactions").json()
+        assert hidden["id"] not in str(listed)
+
+    def test_received_transfer_hides_sender_security_analysis(self, alice, bob, fake_ai):
+        bob_client = client_for("bob")
+        fake_ai.risk_level = "MEDIUM"
+        sent = transfer(bob_client, bob[1], alice[1], "5.00").data
+        alice_view = client_for("alice", ip="10.0.0.11").get("/api/client/transactions").json()["items"]
+        credit = next(t for t in alice_view if t["id"] == sent["id"])
+        assert credit["direction"] == "CREDIT"
+        assert credit["ai_decision"] is None and credit["risk_level"] is None and credit["ai_reason"] is None
+
+    def test_pending_incoming_transfer_not_visible_to_recipient(self, alice, bob, fake_ai):
+        fake_ai.available = False
+        sent = transfer(client_for("bob"), bob[1], alice[1], "5.00").data
+        assert sent["status"] == "PENDING_ANALYSIS"
+        assert sent["id"] not in str(client_for("alice", ip="10.0.0.12").get("/api/client/transactions").json())
+
+    def test_cannot_revoke_foreign_session(self, alice, bob, alice_client):
+        bob_client = client_for("bob")
+        assert alice_client.post(f"/api/client/sessions/{bob_client.session_id}/revoke").status_code == 404
+        assert bob_client.get("/api/auth/me").status_code == 200
 
     def test_cannot_mark_foreign_notification_read(self, alice, bob, alice_client):
         note = Notification.objects.create(recipient_type="CLIENT", customer=bob[0], title="t", message="m")
@@ -110,7 +138,7 @@ class TestAPI4ResourceConsumption:
     def test_transfer_throttle(self, alice, bob, alice_client, strict_rates):
         strict_rates(transfer="2/minute")
         codes = [transfer(alice_client, alice[1], bob[1], "1.00").status_code for _ in range(3)]
-        assert codes[:2] == [201, 201] and codes[2] == 429
+        assert codes[:2] == [200, 200] and codes[2] == 429
 
     def test_admin_heavy_throttle(self, admin_client, strict_rates):
         strict_rates(admin_heavy="1/minute")
@@ -118,8 +146,9 @@ class TestAPI4ResourceConsumption:
         assert admin_client.get("/api/admin/integrity").status_code == 429
 
     def test_page_size_is_bounded(self, alice, alice_client):
-        response = alice_client.get(f"/api/client/accounts/{alice[1].pk}/transactions?page_size=100000")
-        assert response.status_code == 200
+        assert alice_client.get("/api/client/transactions?page_size=100000").status_code == 400
+        page = alice_client.get("/api/client/transactions?page_size=100").json()
+        assert page["page_size"] == 100
 
     def test_deep_health_not_available_to_public(self, fake_ai):
         before = len(fake_ai.fraud_payloads)
@@ -163,12 +192,14 @@ class TestAPI5FunctionLevel:
 class TestAPI6BusinessFlows:
     def test_beneficiary_enumeration_is_blocked(self, alice, bob, alice_client, settings):
         settings.BENEFICIARY_LOOKUP_MAX_FAILURES = 3
-        ghost = Account(account_number="ACC-GHOST-0000")
         for i in range(3):
-            ghost.account_number = f"ACC-GHOST-000{i}"
-            assert transfer(alice_client, alice[1], ghost, "1.00").status_code in (400, 404)
-        # même un bénéficiaire valide est refusé tant que la fenêtre court
-        assert transfer(alice_client, alice[1], bob[1], "1.00").status_code == 429
+            response = alice_client.post("/api/client/beneficiaries",
+                                         {"account_number": f"RS-CD-9999-00000{i}-USD", "alias": "Test"}, format="json")
+            assert response.status_code == 404
+        # même un numéro valide est refusé tant que la fenêtre court
+        response = alice_client.post("/api/client/beneficiaries",
+                                     {"account_number": bob[1].account_number, "alias": "Bob"}, format="json")
+        assert response.status_code == 429 and int(response["Retry-After"]) > 0
         assert events(SecurityEventType.BENEFICIARY_ENUMERATION).exists()
 
     def test_ai_allow_never_bypasses_balance(self, alice, bob, fake_ai):
@@ -238,7 +269,7 @@ class TestAPI9Inventory:
             [r["route"] for r in rows if not r["auth"]]
 
     def test_every_response_carries_api_version(self, alice_client):
-        assert alice_client.get("/api/client/me")["X-API-Version"] == "1"
+        assert alice_client.get("/api/auth/me")["X-API-Version"] == "1"
         assert APIClient().get("/nope")["X-API-Version"] == "1"
 
 
@@ -311,6 +342,6 @@ class TestAPI10UnsafeConsumption:
     def test_ai_suspend_still_requires_banking_checks(self, alice, bob, alice_client, fake_ai):
         fake_ai.decision, fake_ai.risk_level = "SUSPEND", "HIGH"
         response = transfer(alice_client, alice[1], bob[1], "10.00")
-        tx = Transaction.objects.get(pk=response.data["id"])
+        tx = Transaction.objects.get(reference=response.data["id"])
         assert tx.status == TransactionStatus.SUSPENDED
         assert Account.objects.get(pk=alice[1].pk).balance == Decimal("10000.00")

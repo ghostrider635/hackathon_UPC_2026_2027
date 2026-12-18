@@ -95,6 +95,31 @@ class ServiceAPIKeyAuthentication(BaseAuthentication):
         return 'Bearer realm="service"'
 
 
+class SessionEndedError(AuthenticationFailed):
+    """401 avec un code précis (SESSION_REVOKED / SESSION_EXPIRED) : le frontend adapte son message."""
+
+    def __init__(self, message: str, error_code: str):
+        super().__init__(message)
+        self.error_code = error_code
+
+
+def _session_failure(raw_token: str) -> SessionEndedError:
+    from django.utils import timezone
+
+    from apps.accounts.models import BankSession
+    from apps.accounts.services.session_service import hash_token
+    from apps.core.enums import SessionStatus
+
+    row = BankSession.objects.filter(token_hash=hash_token(raw_token)).values("status", "expires_at").first()
+    if row is None:
+        return SessionEndedError("Session invalide", "AUTHENTICATION_FAILED")
+    if row["status"] == SessionStatus.REVOKED:
+        return SessionEndedError("Votre session a été révoquée par mesure de sécurité", "SESSION_REVOKED")
+    if row["status"] == SessionStatus.EXPIRED or row["expires_at"] <= timezone.now():
+        return SessionEndedError("Votre session a expiré", "SESSION_EXPIRED")
+    return SessionEndedError("Session invalide", "AUTHENTICATION_FAILED")
+
+
 class BankSessionAuthentication(BaseAuthentication):
     def authenticate(self, request):
         token = _bearer_token(request)
@@ -107,8 +132,10 @@ class BankSessionAuthentication(BaseAuthentication):
         session = resolve_session(
             token, ip=get_client_ip(request._request), user_agent=request.META.get("HTTP_USER_AGENT", "")
         )
-        if session is None or not session.user.is_active:
-            raise AuthenticationFailed("Session invalide, expirée ou révoquée")
+        if session is None:
+            raise _session_failure(token)
+        if not session.user.is_active:
+            raise SessionEndedError("Compte désactivé", "SESSION_REVOKED")
         return session.user, session
 
     def authenticate_header(self, request) -> str:

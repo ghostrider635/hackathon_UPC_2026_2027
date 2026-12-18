@@ -2,34 +2,9 @@ from rest_framework import serializers
 
 from apps.core.serializers import StrictInputSerializer
 
-from apps.core.enums import IncidentStatus, IncidentType, RiskLevel
+from apps.core.enums import IncidentType, RiskLevel
 
-from .models import Incident, RateLimitRule, SecurityEvent, Verification
-
-
-class VerificationSerializer(serializers.ModelSerializer):
-    transaction_reference = serializers.CharField(source="transaction.reference", default=None)
-    amount = serializers.DecimalField(source="transaction.amount", max_digits=18, decimal_places=2, default=None)
-    currency = serializers.CharField(source="transaction.currency", default=None)
-    attempts_remaining = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Verification
-        fields = ["id", "status", "reason", "transaction", "transaction_reference", "amount", "currency",
-                  "attempts_remaining", "expires_at", "responded_at", "created_at"]
-
-    def get_attempts_remaining(self, obj) -> int:
-        return max(obj.max_attempts - obj.attempts, 0)
-
-
-class VerificationRespondSerializer(StrictInputSerializer):
-    decision = serializers.ChoiceField(choices=["CONFIRM", "DENY"])
-    code = serializers.RegexField(r"^\d{6}$", required=False, allow_blank=True)
-
-    def validate(self, attrs):
-        if attrs["decision"] == "CONFIRM" and not attrs.get("code"):
-            raise serializers.ValidationError({"code": "Code requis pour confirmer"})
-        return attrs
+from .models import Incident, RateLimitRule, SecurityEvent
 
 
 class IncidentSerializer(serializers.ModelSerializer):
@@ -55,10 +30,6 @@ class IncidentCreateSerializer(StrictInputSerializer):
     customer_id = serializers.UUIDField(required=False)
     security_event_id = serializers.UUIDField(required=False)
 
-
-class IncidentStatusSerializer(StrictInputSerializer):
-    status = serializers.ChoiceField(choices=IncidentStatus.choices)
-    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=500)
 
 
 class SecurityEventSerializer(serializers.ModelSerializer):

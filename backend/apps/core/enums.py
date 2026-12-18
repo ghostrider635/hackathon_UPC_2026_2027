@@ -38,6 +38,7 @@ TRANSACTION_OPEN_STATUSES = (
 
 class TransactionType(models.TextChoices):
     TRANSFER = "TRANSFER", "Virement"
+    PAYMENT = "PAYMENT", "Paiement commerçant"
 
 
 class Channel(models.TextChoices):
@@ -143,6 +144,14 @@ class SecurityEventType(models.TextChoices):
     INTEGRITY_VIOLATION = "INTEGRITY_VIOLATION"
     API_THROTTLED = "API_THROTTLED"
     BENEFICIARY_ENUMERATION = "BENEFICIARY_ENUMERATION"
+    BENEFICIARY_ADDED = "BENEFICIARY_ADDED"
+    STEP_UP_FAILED = "STEP_UP_FAILED"
+    CUSTOMER_REGISTERED = "CUSTOMER_REGISTERED"
+
+
+class BeneficiaryStatus(models.TextChoices):
+    ACTIVE = "ACTIVE", "Actif"
+    INACTIVE = "INACTIVE", "Inactif"
 
 
 class RateLimitScope(models.TextChoices):

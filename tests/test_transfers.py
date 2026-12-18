@@ -8,7 +8,7 @@ from apps.core.enums import AccountStatus, TransactionStatus
 from apps.notifications.models import Notification
 from apps.transactions.models import LedgerEntry, Transaction
 
-from .conftest import transfer
+from .conftest import transfer, tx_of
 
 
 def balances(*accounts):
@@ -20,10 +20,11 @@ def test_allow_settles_with_double_entry(alice, bob, alice_client, fake_ai):
     _, dst = bob
     response = transfer(alice_client, src, dst, "250.50")
 
-    assert response.status_code == 201, response.content
-    assert response.data["status"] == TransactionStatus.COMPLETED
+    assert response.status_code == 200, response.content
+    assert response.data["status"] == "EXECUTED"
+    assert response.data["direction"] == "DEBIT" and response.data["ai_decision"] == "ALLOW"
     assert balances(src, dst) == [Decimal("9749.50"), Decimal("350.50")]
-    tx = Transaction.objects.get(pk=response.data["id"])
+    tx = tx_of(response)
     entries = list(LedgerEntry.objects.filter(transaction=tx).values_list("direction", "amount"))
     assert sorted(entries) == [("CREDIT", Decimal("250.50")), ("DEBIT", Decimal("250.50"))]
     assert AIAnalysis.objects.filter(transaction=tx, succeeded=True).count() == 1
@@ -62,9 +63,12 @@ def test_restricted_account_cannot_be_debited(alice, bob, alice_client, fake_ai)
 def test_missing_idempotency_key(alice, bob, alice_client):
     _, src = alice
     _, dst = bob
+    from .conftest import ensure_beneficiary
+
+    beneficiary = ensure_beneficiary(alice_client.customer, dst)
     response = alice_client.post(
         "/api/client/transfers",
-        {"source_account_id": str(src.pk), "destination_account_number": dst.account_number, "amount": "1.00"},
+        {"account_id": str(src.pk), "beneficiary_id": str(beneficiary.pk), "amount": "1.00", "currency": "USD"},
         format="json",
     )
     assert response.status_code == 422
@@ -76,7 +80,7 @@ def test_idempotent_replay_and_conflict(alice, bob, alice_client, fake_ai):
     _, dst = bob
     first = transfer(alice_client, src, dst, "100.00", key="same-key-123")
     replay = transfer(alice_client, src, dst, "100.00", key="same-key-123")
-    assert first.status_code == 201
+    assert first.status_code == 200
     assert replay.status_code == 200
     assert replay["Idempotent-Replayed"] == "true"
     assert replay.data["id"] == first.data["id"]
@@ -96,8 +100,8 @@ def test_ai_unavailable_fallback_then_retry(alice, bob, alice_client, fake_ai):
     fake_ai.available = False
     response = transfer(alice_client, src, dst, "300.00")
 
-    assert response.status_code == 202
-    assert response.data["status"] == TransactionStatus.PENDING_ANALYSIS
+    assert response.status_code == 200  # contrat frontend : jamais une 5xx quand l'IA est en panne
+    assert response.data["status"] == "PENDING_ANALYSIS"
     assert balances(src, dst) == [Decimal("10000.00"), Decimal("100.00")]  # aucun débit
     assert Notification.objects.filter(recipient_type="ADMIN", title__startswith="IA indisponible").exists()
     assert AIAnalysis.objects.filter(succeeded=False).count() == 1
@@ -105,7 +109,7 @@ def test_ai_unavailable_fallback_then_retry(alice, bob, alice_client, fake_ai):
     fake_ai.available = True
     result = transaction_service.retry_pending_analyses()
     assert result == {"processed": 1, "resolved": 1}
-    assert Transaction.objects.get(pk=response.data["id"]).status == TransactionStatus.COMPLETED
+    assert tx_of(response).status == TransactionStatus.COMPLETED
     assert balances(src, dst) == [Decimal("9700.00"), Decimal("400.00")]
 
 
@@ -116,8 +120,9 @@ def test_ai_allow_never_bypasses_local_controls(alice, bob, alice_client, fake_a
     fake_ai.on_analyze = lambda payload: Account.objects.filter(pk=src.pk).update(status=AccountStatus.RESTRICTED)
 
     response = transfer(alice_client, src, dst, "50.00")
-    assert response.data["status"] == TransactionStatus.FAILED
-    assert "ACCOUNT_NOT_OPERATIONAL" in response.data["failure_reason"]
+    assert tx_of(response).status == TransactionStatus.FAILED
+    assert response.data["status"] == "REJECTED"
+    assert "ACCOUNT_NOT_OPERATIONAL" in response.data["ai_reason"]
     assert balances(src, dst) == [Decimal("10000.00"), Decimal("100.00")]
     assert not LedgerEntry.objects.exists()
 
@@ -127,8 +132,8 @@ def test_ai_allow_never_bypasses_balance(alice, bob, alice_client, fake_ai):
     _, dst = bob
     fake_ai.on_analyze = lambda payload: Account.objects.filter(pk=src.pk).update(balance=Decimal("10.00"))
     response = transfer(alice_client, src, dst, "50.00")
-    assert response.data["status"] == TransactionStatus.FAILED
-    assert "INSUFFICIENT_FUNDS" in response.data["failure_reason"]
+    assert tx_of(response).status == TransactionStatus.FAILED
+    assert "INSUFFICIENT_FUNDS" in response.data["ai_reason"]
     assert balances(src)[0] == Decimal("10.00")
 
 
@@ -143,9 +148,11 @@ def test_suspend_and_reject_never_debit(alice, bob, alice_client, fake_ai, decis
     _, dst = bob
     fake_ai.decision, fake_ai.risk_level, fake_ai.risk_score = decision, level, Decimal("90")
     response = transfer(alice_client, src, dst, "500.00")
-    assert response.data["status"] == expected
+    assert tx_of(response).status == expected
+    assert response.data["status"] == expected  # SUSPENDED / REJECTED : mêmes valeurs côté frontend
     assert balances(src, dst) == [Decimal("10000.00"), Decimal("100.00")]
-    assert Incident.objects.filter(transaction_id=response.data["id"], incident_type="FRAUD").exists()
+    assert Incident.objects.filter(transaction__reference=response.data["id"], incident_type="FRAUD").exists()
+    assert response.data["incident_id"].startswith("INC-")
 
 
 def test_daily_limit_counts_pending_transfers(bob, fake_ai):
@@ -155,7 +162,7 @@ def test_daily_limit_counts_pending_transfers(bob, fake_ai):
     _, dst = bob
     client = client_for("carol")
     fake_ai.available = False
-    assert transfer(client, src, dst, "800.00").status_code == 202  # PENDING_ANALYSIS, compte dans le plafond
+    assert transfer(client, src, dst, "800.00").data["status"] == "PENDING_ANALYSIS"  # compte dans le plafond
     response = transfer(client, src, dst, "300.00")
     assert response.status_code == 422
     assert response.data["error"]["code"] == "DAILY_LIMIT_EXCEEDED"

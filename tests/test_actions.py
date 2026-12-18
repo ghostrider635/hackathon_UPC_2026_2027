@@ -28,7 +28,7 @@ def test_revoke_session_is_verified_and_effective(alice, alice_client, service_c
     assert response.data["status"] == "SUCCESS"
     assert response.data["verified"] is True
     assert response.data["result_state"]["status"] == SessionStatus.REVOKED
-    assert alice_client.get("/api/client/me").status_code == 401  # la session ne fonctionne plus
+    assert alice_client.get("/api/auth/me").status_code == 401  # la session ne fonctionne plus
     assert [p["action_type"] for k, p in fake_ai.events if k == "action-result"] == ["REVOKE_SESSION"]
 
 
@@ -60,7 +60,7 @@ def test_policy_whitelist(alice, service_client, settings):
 
 def test_cannot_suspend_completed_transaction(alice, bob, alice_client, service_client):
     tx = transfer(alice_client, alice[1], bob[1], "10.00").data
-    assert tx["status"] == TransactionStatus.COMPLETED
+    assert tx["status"] == "EXECUTED"
     response = execute_action(service_client, "SUSPEND_TRANSACTION", "TRANSACTION", tx["id"])
     assert response.data["status"] == "FAILED"
     assert response.data["verified"] is False
@@ -73,7 +73,7 @@ def test_suspend_pending_transaction_blocks_late_ai_decision(alice, bob, alice_c
 
     fake_ai.available = False
     tx = transfer(alice_client, alice[1], bob[1], "60.00").data
-    response = execute_action(service_client, "SUSPEND_TRANSACTION", "TRANSACTION", tx["reference"])
+    response = execute_action(service_client, "SUSPEND_TRANSACTION", "TRANSACTION", tx["id"])
     assert response.data["status"] == "SUCCESS"
     assert response.data["result_state"]["status"] == TransactionStatus.SUSPENDED
 
