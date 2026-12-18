@@ -21,6 +21,9 @@
 | Score de risque | 🔒 `risk_score` ∈ **[0, 100]** (décimal, 2 décimales) |
 | Signature (option) | 🔒 `X-SyAnBank-Timestamp` + `X-SyAnBank-Signature`, voir §0.1 |
 | Limites | corps ≤ 64 Ko (`413`), profondeur JSON ≤ 8, `parameters` d'action ≤ 2 Ko / profondeur 4 |
+| Champs inconnus | 🔒 **refusés** (`400 VALIDATION_ERROR`, « Propriété non autorisée ») sur toutes les entrées : n'envoyer que les champs documentés |
+| Quotas | `429 RATE_LIMITED` par identité et par fonction (`THROTTLE_*` dans `.env`) : login 10/min, virement 10/min, OTP 10/min, actions IA 120/min, global 300/min |
+| Version | `X-API-Version: 1` sur chaque réponse ; inventaire des routes : [API_INVENTORY.md](API_INVENTORY.md) |
 
 **Format d'erreur uniforme**
 
@@ -60,7 +63,7 @@ Codes HTTP : `400` validation · `401` authentification · `403` interdit/politi
 | Action (statut) | `PENDING`, `SUCCESS`, `FAILED` |
 | Vérification | `PENDING`, `CONFIRMED`, `DENIED`, `EXPIRED` |
 | Cible d'action | `SESSION`, `CUSTOMER`, `ACCOUNT`, `TRANSACTION`, `IP`, `INCIDENT` |
-| Événement sécurité | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `LOGIN_WHILE_LOCKED`, `SUSPICIOUS_INPUT`, `RATE_LIMITED`, `TRANSFER_VELOCITY`, `SESSION_ANOMALY`, `LOGIN_IP_THROTTLED`, `INVALID_SERVICE_CREDENTIALS`, `INVALID_SIGNATURE`, `ACCESS_DENIED`, `AGENT_ACTION_THROTTLED`, `INTEGRITY_VIOLATION` |
+| Événement sécurité | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `ACCOUNT_LOCKED`, `LOGIN_WHILE_LOCKED`, `SUSPICIOUS_INPUT`, `RATE_LIMITED`, `TRANSFER_VELOCITY`, `SESSION_ANOMALY`, `LOGIN_IP_THROTTLED`, `INVALID_SERVICE_CREDENTIALS`, `INVALID_SIGNATURE`, `ACCESS_DENIED`, `AGENT_ACTION_THROTTLED`, `INTEGRITY_VIOLATION`, `API_THROTTLED`, `BENEFICIARY_ENUMERATION` |
 
 Source : [backend/apps/core/enums.py](../backend/apps/core/enums.py).
 
@@ -278,7 +281,13 @@ Retourne la même structure (réconciliation après timeout côté IA).
 ```
 `201` → incident (`reference` `INC-…`). Il est dédupliqué : une transaction n'a qu'un seul incident ouvert par type.
 
-### 3.4 `GET /api/incidents/{reference}` · `GET /health` (public)
+### 3.4 `GET /api/incidents/{reference}` · `GET /health`
+`GET /health` sans clé : `{"status": "ok"|"down"}` uniquement. Avec la clé de service : détails (`checks`, mode IA) ;
+`?deep=1` sonde aussi le moteur IA.
+
+**Réponses IA (OWASP API10)** : `Content-Type: application/json` obligatoire, `analysis_id` conforme à
+`^[A-Za-z0-9._:-]{1,64}$`, `reasons` ≤ 20 chaînes (tronquées à 120 car., caractères de contrôle retirés).
+Titres et descriptions d'incident sont assainis avant affichage back-office.
 
 ---
 
@@ -305,6 +314,19 @@ La vue client n'expose ni `risk_score`, ni `ai_decision`, ni les motifs de l'ana
 
 ## 5. API Back-office — utilisateur `is_staff`
 
+Lecture : tout utilisateur `is_staff`. **Écriture : permission explicite requise** (OWASP API5), sinon `403` :
+
+| Fonction | Permission |
+|---|---|
+| `approve` / `reject` d'une transaction | `transactions.approve_transaction` |
+| `retry-analysis` | `transactions.retry_transaction_analysis` |
+| statut de compte | `accounts.change_account_status` |
+| révocation de session | `accounts.revoke_bank_session` |
+| statut d'incident | `security.manage_incident` |
+| `outbox/flush` | `ai_integration.flush_outbox` |
+
+Un super-utilisateur a toutes les permissions. `seed_demo` crée `operateur` (groupe « Opérateurs risque ») et `analyste` (lecture seule).
+
 `GET /api/admin/dashboard` · `GET /api/admin/ai/status` · `POST /api/admin/outbox/flush` ·
 `GET /api/admin/transactions?status=&risk_level=&ai_decision=` · `GET /api/admin/transactions/{id}` ·
 `POST /api/admin/transactions/{id}/retry-analysis` · `POST …/approve` `{reason}` · `POST …/reject` `{reason}` ·
@@ -330,3 +352,7 @@ Les sessions admin durent 15 min et sont liées à l'IP : un changement d'IP ent
 7. **Déduplication côté IA** des événements livrés *at-least-once* (§2.4, §2.5).
 8. **Signature HMAC** (§0.1) : date d'activation commune ; NTP synchronisé sur les deux machines.
 9. **Nouveaux `event_type` cyber** (§1) : l'IA doit accepter les types inconnus sans échouer.
+10. **Payloads stricts** (§0) : tout champ non documenté envoyé à `/api/actions/execute` ou `/api/incidents` est refusé (`400`). Le simulateur s'y conforme ; l'IA réelle doit faire de même.
+11. **Rotation de clé** : nouvelle clé dans `SERVICE_API_KEY`, ancienne dans `SERVICE_API_KEYS_PREVIOUS` le temps que l'IA bascule, puis retrait.
+12. **Quota des actions IA** : 120 requêtes/min sur `/api/actions/execute` (`THROTTLE_AGENT_ACTION`) en plus du disjoncteur métier (60 actions/min) ; au-delà, `429` : l'IA doit temporiser.
+13. **`Content-Type: application/json`** obligatoire sur toutes les réponses de l'IA, et `analysis_id` alphanumérique (`._:-`), ≤ 64 car.

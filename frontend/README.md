@@ -47,6 +47,13 @@ Un `401` signifie que la session a expiré ou a été révoquée : redirige alor
 Garde le jeton **en mémoire**, pas dans `localStorage`, pour limiter son exposition en cas de XSS.
 Envoie toujours `Content-Type: application/json`. Les corps de plus de 64 Ko sont refusés (`413`).
 
+- N'envoie **que les champs documentés** : un champ inconnu est refusé (`400`, « Propriété non autorisée »).
+- `429 RATE_LIMITED` : trop de requêtes (ex. 10 connexions ou 10 virements par minute) ; affiche un message
+  « réessayez dans un instant » sans relancer en boucle.
+- `GET /health` sans authentification ne renvoie que `{"status": "ok"}`.
+- Un compte `analyste` voit le back-office mais reçoit `403` sur les actions (approuver, bloquer…) :
+  masque ou désactive ces boutons quand l'appel renvoie `403`.
+
 ## Virement (points importants)
 
 - Envoie le montant **en chaîne** (`"150.00"`), jamais en nombre flottant.

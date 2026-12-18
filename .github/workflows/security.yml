@@ -19,6 +19,8 @@ jobs:
         run: pip-audit -r requirements.lock --require-hashes --disable-pip
       - name: Tests (dont tests OWASP)
         run: pytest
+      - name: Inventaire des routes à jour (OWASP API9)
+        run: python tools/api_inventory.py --check
       - name: Contrôles de configuration de production (A02)
         working-directory: backend
         env:

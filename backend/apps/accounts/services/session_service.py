@@ -53,6 +53,12 @@ def create_session(user, *, ip: str | None, user_agent: str = "", device_id: str
             last_seen_at=now,
             expires_at=now + _ttl(user),
         )
+        # Ordre chronologique strict par utilisateur (horloge à faible résolution => égalités)
+        latest = (BankSession.objects.filter(user=user).exclude(pk=session.pk)
+                  .order_by("-created_at").values_list("created_at", flat=True).first())
+        if latest and latest >= session.created_at:
+            session.created_at = latest + timedelta(microseconds=1)
+            BankSession.objects.filter(pk=session.pk).update(created_at=session.created_at)
         _enforce_session_cap(user, keep=session.pk)
     return raw_token, session
 

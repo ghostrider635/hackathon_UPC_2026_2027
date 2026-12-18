@@ -25,8 +25,9 @@ les contrats JSON, les endpoints d'intégration et un **simulateur IA** pour tra
 ├── database/                      schema.sql (généré), README
 ├── docs/API_CONTRACT.md           contrat banque ↔ IA ↔ frontend
 ├── frontend/                      ← réservé au frontend (voir frontend/README.md)
-├── tests/                         105 tests d'intégration, dont 43 tests OWASP Top 10:2025
-├── docs/SECURITY.md               couverture OWASP Top 10:2025 + checklist de production
+├── tests/                         146 tests d'intégration : OWASP Top 10:2025 (43) et API Security Top 10 2023 (40)
+├── docs/SECURITY.md               couverture OWASP Top 10:2025 + API Security Top 10 2023 + checklist de production
+├── docs/API_INVENTORY.md          inventaire généré des routes (tools/api_inventory.py)
 ├── tools/mock_ai_server.py        simulateur HTTP du moteur IA (:5001)
 ├── tools/export_schema.py         export DDL sans base active
 ├── .env.example
@@ -62,10 +63,14 @@ Pour travailler **sans l'Ordinateur 2**, deux options :
 ```bash
 pytest                                                    # SQLite en mémoire, IA simulée
 pip-audit -r requirements.lock --require-hashes --disable-pip   # vulnérabilités connues (OWASP A03)
+python tools/api_inventory.py --check                     # inventaire des routes à jour (OWASP API9)
 cd backend && python manage.py check --deploy --tag syanbank   # configuration (OWASP A02)
 ```
 
-La couverture OWASP Top 10:2025 est décrite dans [docs/SECURITY.md](docs/SECURITY.md).
+Les couvertures OWASP Top 10:2025 et OWASP API Security Top 10 2023 sont décrites dans [docs/SECURITY.md](docs/SECURITY.md).
+
+Comptes de démo (`seed_demo`) : clients `alice`, `bob`, `carine` (RESTRICTED), `david` (BLOCKED) ; staff `admin`
+(tous droits), `operateur` (droits d'écriture du back-office), `analyste` (lecture seule).
 
 ### Flux d'un virement
 

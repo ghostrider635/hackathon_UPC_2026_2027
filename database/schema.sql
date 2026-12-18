@@ -19,6 +19,16 @@ CREATE TABLE "bank_sessions" ("id" uuid NOT NULL PRIMARY KEY, "token_hash" varch
 --
 CREATE TABLE "accounts" ("id" uuid NOT NULL PRIMARY KEY, "account_number" varchar(34) NOT NULL UNIQUE, "label" varchar(64) NOT NULL, "currency" varchar(3) NOT NULL, "balance" numeric(18, 2) NOT NULL, "status" varchar(16) NOT NULL, "status_reason" varchar(255) NOT NULL, "daily_transfer_limit" numeric(18, 2) NOT NULL, "is_monitored" boolean NOT NULL, "monitoring_until" timestamp with time zone NULL, "monitoring_reason" varchar(255) NOT NULL, "created_at" timestamp with time zone NOT NULL, "updated_at" timestamp with time zone NOT NULL, "customer_id" uuid NOT NULL, CONSTRAINT "accounts_balance_non_negative" CHECK ("balance" >= 0), CONSTRAINT "accounts_limit_non_negative" CHECK ("daily_transfer_limit" >= 0), CONSTRAINT "accounts_status_valid" CHECK ("status" IN ('ACTIVE', 'RESTRICTED', 'BLOCKED')));
 
+-- ---------------------------------------------------------------- accounts.0002_alter_account_options_alter_banksession_options
+--
+-- Change Meta options on account
+--
+-- (no-op)
+--
+-- Change Meta options on banksession
+--
+-- (no-op)
+
 -- ---------------------------------------------------------------- actions.0001_initial
 --
 -- Create model AgentAction
@@ -95,6 +105,12 @@ CREATE TABLE "ai_analyses" ("id" uuid NOT NULL PRIMARY KEY, "analysis_type" varc
 --
 CREATE TABLE "outbound_events" ("id" uuid NOT NULL PRIMARY KEY, "event_type" varchar(24) NOT NULL, "payload" jsonb NOT NULL, "status" varchar(8) NOT NULL, "attempts" integer NOT NULL CHECK ("attempts" >= 0), "last_error" varchar(500) NOT NULL, "next_attempt_at" timestamp with time zone NULL, "created_at" timestamp with time zone NOT NULL, "sent_at" timestamp with time zone NULL, "security_event_id" uuid NULL);
 
+-- ---------------------------------------------------------------- ai_integration.0002_alter_outboundevent_options
+--
+-- Change Meta options on outboundevent
+--
+-- (no-op)
+
 -- ---------------------------------------------------------------- audit.0001_initial
 --
 -- Create model AuditChainHead
@@ -125,6 +141,16 @@ CREATE TABLE "notifications" ("id" uuid NOT NULL PRIMARY KEY, "recipient_type" v
 --
 -- (no-op)
 
+-- ---------------------------------------------------------------- security.0003_alter_incident_options_and_more
+--
+-- Change Meta options on incident
+--
+-- (no-op)
+--
+-- Alter field event_type on securityevent
+--
+-- (no-op)
+
 -- ---------------------------------------------------------------- transactions.0002_append_only_triggers
 
                 CREATE OR REPLACE FUNCTION ledger_entries_append_only() RETURNS trigger AS $$
@@ -132,3 +158,9 @@ CREATE TABLE "notifications" ("id" uuid NOT NULL PRIMARY KEY, "recipient_type" v
                 $$ LANGUAGE plpgsql;
                 
 CREATE TRIGGER ledger_entries_no_mutation BEFORE UPDATE OR DELETE ON ledger_entries FOR EACH ROW EXECUTE FUNCTION ledger_entries_append_only();
+
+-- ---------------------------------------------------------------- transactions.0003_alter_transaction_options
+--
+-- Change Meta options on transaction
+--
+-- (no-op)
