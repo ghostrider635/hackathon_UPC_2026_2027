@@ -17,7 +17,7 @@ export function BalanceToggle() {
   return (
     <button
       onClick={toggle}
-      className="rounded-lg p-1.5 text-muted transition-colors hover:text-gold"
+      className="rounded-lg p-1.5 text-muted transition-colors hover:text-accent"
       aria-label={hidden ? 'Afficher les soldes' : 'Masquer les soldes'}
       aria-pressed={hidden}
     >
@@ -38,7 +38,7 @@ export function AccountCard({ account, highlight = false }: { account: Account; 
       )}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-muted">
-          <Landmark className="h-4 w-4 text-gold" aria-hidden />
+          <Landmark className="h-4 w-4 text-accent" aria-hidden />
           <span>{account.label}</span>
         </div>
         <BalanceToggle />
@@ -46,7 +46,7 @@ export function AccountCard({ account, highlight = false }: { account: Account; 
       <p
         className={cn(
           'num mt-3 text-3xl font-semibold tracking-tight',
-          highlight ? 'text-gold' : 'text-white',
+          highlight ? 'text-accent' : 'text-fg',
         )}
         aria-live="polite"
       >

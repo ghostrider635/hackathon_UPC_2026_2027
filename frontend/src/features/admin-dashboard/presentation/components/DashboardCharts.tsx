@@ -21,38 +21,66 @@ import {
   formatCompactUsd,
   formatMoney,
   formatShortDate,
+  useTheme,
+  type Theme,
 } from '@/core/presentation';
 import type { DashboardCharts } from '../../domain/entities/dashboard';
 import { attackLabel } from '../../domain/rules/dashboard-rules';
 
-/** Palette graphique RAWSECURE : jaune pour la série principale, gris pour le contexte. */
-const C = {
-  gold: '#FFD400',
-  light: '#A3A3A3',
-  mid: '#737373',
-  grid: '#2A2A2A',
-  axis: '#A3A3A3',
-  surface: '#141414',
+/**
+ * Palettes graphiques RAWSECURE : jaune pour la série principale, gris pour le contexte.
+ * Validées (séparation daltonisme + contraste ≥ 3:1 sur la surface) pour chaque thème ;
+ * en clair, le jaune est assombri car #FFD400 sur blanc serait presque invisible.
+ */
+const PALETTES: Record<
+  Theme,
+  Record<'gold' | 'light' | 'mid' | 'grid' | 'axis' | 'surface' | 'raised' | 'text', string>
+> = {
+  dark: {
+    gold: '#FFD400',
+    light: '#A3A3A3',
+    mid: '#737373',
+    grid: '#2A2A2A',
+    axis: '#A3A3A3',
+    surface: '#141414',
+    raised: '#1F1F1F',
+    text: '#FFFFFF',
+  },
+  light: {
+    gold: '#9E7E00',
+    light: '#5C5C5C',
+    mid: '#8C8C8C',
+    grid: '#E3E3E3',
+    axis: '#595959',
+    surface: '#FFFFFF',
+    raised: '#FFFFFF',
+    text: '#0A0A0A',
+  },
 };
 
-const tooltipProps = {
-  contentStyle: {
-    background: '#1F1F1F',
-    border: '1px solid #2A2A2A',
-    borderRadius: 10,
-    color: '#FFFFFF',
-    fontSize: 12,
-  },
-  labelStyle: { color: '#A3A3A3', marginBottom: 4 },
-  itemStyle: { color: '#FFFFFF' },
-  cursor: { fill: 'rgba(255,212,0,0.06)', stroke: '#FFD400', strokeOpacity: 0.3 },
-} as const;
-const axisProps = {
-  stroke: C.grid,
-  tick: { fill: C.axis, fontSize: 11 },
-  tickLine: false,
-  axisLine: false,
-} as const;
+function useChartTheme() {
+  const C = PALETTES[useTheme()];
+  const tooltipProps = {
+    contentStyle: {
+      background: C.raised,
+      border: `1px solid ${C.grid}`,
+      borderRadius: 10,
+      color: C.text,
+      fontSize: 12,
+      boxShadow: '0 8px 24px -12px rgba(0,0,0,0.25)',
+    },
+    labelStyle: { color: C.axis, marginBottom: 4 },
+    itemStyle: { color: C.text },
+    cursor: { fill: 'rgba(255,212,0,0.08)', stroke: C.gold, strokeOpacity: 0.3 },
+  } as const;
+  const axisProps = {
+    stroke: C.grid,
+    tick: { fill: C.axis, fontSize: 11 },
+    tickLine: false,
+    axisLine: false,
+  } as const;
+  return { C, tooltipProps, axisProps };
+}
 
 function ChartCard({
   title,
@@ -74,6 +102,7 @@ function ChartCard({
 }
 
 export function TransactionsByStatusChart({ data }: { data: DashboardCharts['transactionsByDay'] }) {
+  const { C, tooltipProps, axisProps } = useChartTheme();
   const rows = data.map((d) => ({
     label: formatShortDate(d.date),
     Exécutées: d.executed,
@@ -106,6 +135,7 @@ export function TransactionsByStatusChart({ data }: { data: DashboardCharts['tra
 }
 
 export function RiskDistributionChart({ data }: { data: DashboardCharts['riskDistribution'] }) {
+  const { C, tooltipProps, axisProps } = useChartTheme();
   const rows = data.map((r) => ({ label: RISK_LABELS[r.level], Transactions: r.count }));
   return (
     <ChartCard
@@ -120,7 +150,7 @@ export function RiskDistributionChart({ data }: { data: DashboardCharts['riskDis
           <YAxis type="category" dataKey="label" width={70} {...axisProps} />
           <Tooltip {...tooltipProps} />
           <Bar dataKey="Transactions" fill={C.gold} radius={[0, 4, 4, 0]} barSize={18}>
-            <LabelList dataKey="Transactions" position="right" fill="#FFFFFF" fontSize={11} />
+            <LabelList dataKey="Transactions" position="right" fill={C.text} fontSize={11} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -129,6 +159,7 @@ export function RiskDistributionChart({ data }: { data: DashboardCharts['riskDis
 }
 
 export function AttacksByTypeChart({ data }: { data: DashboardCharts['attacksByType'] }) {
+  const { C, tooltipProps, axisProps } = useChartTheme();
   const rows = [...data]
     .sort((a, b) => b.count - a.count)
     .map((r) => ({ label: attackLabel(r.type), Incidents: r.count }));
@@ -145,7 +176,7 @@ export function AttacksByTypeChart({ data }: { data: DashboardCharts['attacksByT
           <YAxis type="category" dataKey="label" width={118} {...axisProps} />
           <Tooltip {...tooltipProps} />
           <Bar dataKey="Incidents" fill={C.gold} radius={[0, 4, 4, 0]} barSize={16}>
-            <LabelList dataKey="Incidents" position="right" fill="#FFFFFF" fontSize={11} />
+            <LabelList dataKey="Incidents" position="right" fill={C.text} fontSize={11} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -154,6 +185,7 @@ export function AttacksByTypeChart({ data }: { data: DashboardCharts['attacksByT
 }
 
 export function ProtectedFundsChart({ data }: { data: DashboardCharts['protectedFunds'] }) {
+  const { C, tooltipProps, axisProps } = useChartTheme();
   const rows = data.map((p) => ({
     label: formatShortDate(p.date),
     minor: p.amount.minor,

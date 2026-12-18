@@ -14,9 +14,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-gold text-ink-950 hover:bg-gold-hover active:bg-gold-hover font-semibold',
-  secondary: 'bg-ink-800 text-white border border-ink-700 hover:border-gold/60 hover:text-gold-soft',
-  ghost: 'bg-transparent text-muted hover:text-white hover:bg-ink-800',
+  primary: 'bg-gold text-on-gold hover:bg-gold-hover active:bg-gold-hover font-semibold',
+  secondary: 'bg-ink-800 text-fg border border-ink-700 hover:border-gold/60 hover:text-accent-soft',
+  ghost: 'bg-transparent text-muted hover:text-fg hover:bg-ink-800',
   danger: 'bg-transparent text-danger border border-danger/50 hover:bg-danger/10',
 };
 const sizes: Record<Size, string> = {

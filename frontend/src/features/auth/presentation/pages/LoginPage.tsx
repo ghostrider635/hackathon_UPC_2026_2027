@@ -49,16 +49,16 @@ export function LoginPage({ demoAccounts = [] }: { demoAccounts?: readonly DemoA
       {logoutReason && !err && (
         <div
           role="status"
-          className="mt-5 flex gap-2.5 rounded-xl border border-gold/30 bg-gold/5 p-3 text-xs text-gold-soft"
+          className="mt-5 flex gap-2.5 rounded-xl border border-gold/30 bg-gold/5 p-3 text-xs text-accent-soft"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
           {LOGOUT_MESSAGES[logoutReason]}
         </div>
       )}
       {err && (
         <div
           role="alert"
-          className="mt-5 flex gap-2.5 rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-neutral-200"
+          className="mt-5 flex gap-2.5 rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-fg/90"
         >
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
           <span>
@@ -88,7 +88,7 @@ export function LoginPage({ demoAccounts = [] }: { demoAccounts?: readonly DemoA
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              className="rounded-md p-1.5 text-muted hover:text-white"
+              className="rounded-md p-1.5 text-muted hover:text-fg"
               aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -109,7 +109,7 @@ export function LoginPage({ demoAccounts = [] }: { demoAccounts?: readonly DemoA
 
       <p className="mt-6 text-center text-sm text-muted">
         Pas encore client ?{' '}
-        <Link to="/register" className="font-medium text-gold hover:text-gold-soft">
+        <Link to="/register" className="font-medium text-accent hover:text-accent-soft">
           Ouvrir un compte
         </Link>
       </p>
@@ -130,7 +130,7 @@ export function LoginPage({ demoAccounts = [] }: { demoAccounts?: readonly DemoA
                 }}
                 className="rounded-lg border border-ink-700 bg-ink-800 px-3 py-2 text-left text-xs transition-colors hover:border-gold/60"
               >
-                <span className="block font-medium text-white">{a.label}</span>
+                <span className="block font-medium text-fg">{a.label}</span>
                 <span className="text-muted">{a.username}</span>
               </button>
             ))}

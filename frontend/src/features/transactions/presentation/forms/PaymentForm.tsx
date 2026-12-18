@@ -69,7 +69,7 @@ export function PaymentForm({
               key={b}
               type="button"
               onClick={() => setValue('merchant', b, { shouldValidate: true })}
-              className="rounded-full border border-ink-700 bg-ink-800 px-2.5 py-1 text-[11px] text-neutral-300 transition-colors hover:border-gold/60 hover:text-gold"
+              className="rounded-full border border-ink-700 bg-ink-800 px-2.5 py-1 text-[11px] text-fg/80 transition-colors hover:border-gold/60 hover:text-accent"
             >
               {b.split(' –')[0]}
             </button>

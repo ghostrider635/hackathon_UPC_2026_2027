@@ -20,7 +20,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
         ))}
       </div>
       <p className="text-xs text-muted">
-        Robustesse : <span className="font-medium text-white">{s.label}</span>
+        Robustesse : <span className="font-medium text-fg">{s.label}</span>
       </p>
     </div>
   );

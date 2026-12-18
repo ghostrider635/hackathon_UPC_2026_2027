@@ -68,7 +68,7 @@ function AddBeneficiaryModal({ open, onClose }: { open: boolean; onClose: () => 
           {...register('accountNumber')}
           error={formState.errors.accountNumber?.message}
         />
-        <p className="rounded-lg border border-gold/20 bg-gold/5 p-3 text-xs text-gold-soft">
+        <p className="rounded-lg border border-gold/20 bg-gold/5 p-3 text-xs text-accent-soft">
           Par sécurité, les virements vers un nouveau bénéficiaire font l’objet d’une analyse renforcée
           pendant 24 h.
         </p>
@@ -118,7 +118,7 @@ export function BeneficiariesPage() {
               {list.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                   <div
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-ink-700 bg-ink-800 text-sm font-semibold text-gold"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-ink-700 bg-ink-800 text-sm font-semibold text-accent"
                     aria-hidden
                   >
                     {b.alias.charAt(0)}

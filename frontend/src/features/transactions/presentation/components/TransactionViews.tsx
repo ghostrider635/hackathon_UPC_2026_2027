@@ -44,7 +44,7 @@ export function TransactionRow({
         <span
           className={cn(
             'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border',
-            credit ? 'border-success/30 bg-success/10 text-success' : 'border-ink-700 bg-ink-800 text-gold',
+            credit ? 'border-success/30 bg-success/10 text-success' : 'border-ink-700 bg-ink-800 text-accent',
           )}
           aria-hidden
         >
@@ -61,7 +61,7 @@ export function TransactionRow({
           <span
             className={cn(
               'num text-sm font-semibold',
-              credit ? 'text-success' : blocked ? 'text-muted line-through decoration-1' : 'text-white',
+              credit ? 'text-success' : blocked ? 'text-muted line-through decoration-1' : 'text-fg',
             )}
           >
             {credit ? '+' : '−'}
@@ -78,7 +78,7 @@ const outcomeStyle: Record<OutcomeKind, { icon: typeof CheckCircle2; cls: string
   executed: { icon: CheckCircle2, cls: 'border-success/40 bg-success/10 text-success' },
   approved: { icon: CheckCircle2, cls: 'border-success/40 bg-success/10 text-success' },
   suspended: { icon: ShieldAlert, cls: 'border-warning/40 bg-warning/10 text-warning' },
-  verification: { icon: ShieldQuestion, cls: 'border-gold/40 bg-gold/10 text-gold' },
+  verification: { icon: ShieldQuestion, cls: 'border-gold/40 bg-gold/10 text-accent' },
   rejected: { icon: XCircle, cls: 'border-danger/40 bg-danger/10 text-danger' },
   pending: { icon: Clock, cls: 'border-warning/40 bg-warning/10 text-warning' },
 };
@@ -89,10 +89,10 @@ export function AIReasonList({ tx }: { tx: Pick<Transaction, 'aiReason' | 'riskL
   return (
     <div className="rounded-xl border border-ink-700 bg-ink-950 p-3.5">
       <p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted">
-        <Bot className="h-4 w-4 text-gold" aria-hidden /> Analyse des agents de sécurité
+        <Bot className="h-4 w-4 text-accent" aria-hidden /> Analyse des agents de sécurité
         {tx.riskLevel && <RiskBadge level={tx.riskLevel} />}
       </p>
-      <ul className="space-y-1 text-sm text-neutral-200">
+      <ul className="space-y-1 text-sm text-fg/90">
         {reasons.map((r) => (
           <li key={r} className="flex gap-2">
             <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-gold" aria-hidden />
@@ -112,14 +112,14 @@ export function TransactionOutcomeCard({ tx, actions }: { tx: Transaction; actio
       <div className={cn('flex items-start gap-3 rounded-xl border p-4', cls)}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
-          <p className="font-semibold text-white">{outcome.title}</p>
-          <p className="mt-0.5 text-sm text-neutral-300">{outcome.message}</p>
+          <p className="font-semibold text-fg">{outcome.title}</p>
+          <p className="mt-0.5 text-sm text-fg/80">{outcome.message}</p>
         </div>
       </div>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="text-xs text-muted">Montant</dt>
-          <dd className="num font-semibold text-gold">{formatMoney(tx.amount)}</dd>
+          <dd className="num font-semibold text-accent">{formatMoney(tx.amount)}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted">Référence</dt>
@@ -150,7 +150,7 @@ export function TransactionDetailModal({
     ['Statut', <StatusBadge key="s" status={tx.status} />],
     [
       'Montant',
-      <span key="m" className="num font-semibold text-gold">
+      <span key="m" className="num font-semibold text-accent">
         {formatMoney(tx.amount)}
       </span>,
     ],
@@ -181,7 +181,7 @@ export function TransactionDetailModal({
         ))}
       </dl>
       {tx.fraudConfirmed && (
-        <p className="mt-3 rounded-lg border border-critical/50 bg-critical/15 p-2.5 text-xs text-neutral-200">
+        <p className="mt-3 rounded-lg border border-critical/50 bg-critical/15 p-2.5 text-xs text-fg/90">
           Fraude confirmée par le client.
         </p>
       )}

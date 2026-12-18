@@ -154,7 +154,7 @@ export function TransferPage() {
       >
         {pending && (
           <div className="space-y-3 text-sm">
-            <p className="num text-3xl font-semibold text-gold">{formatMoney(pending.amount)}</p>
+            <p className="num text-3xl font-semibold text-accent">{formatMoney(pending.amount)}</p>
             <p>
               <span className="text-muted">Vers :</span> {pending.label}
             </p>
@@ -169,7 +169,7 @@ export function TransferPage() {
             {transfer.isError && (
               <p
                 role="alert"
-                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-neutral-200"
+                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-fg/90"
               >
                 {errorMessage(transfer.error)} — vous pouvez réessayer sans risque de double débit.
               </p>
@@ -261,7 +261,7 @@ export function PaymentPage() {
       >
         {pending && (
           <div className="space-y-3 text-sm">
-            <p className="num text-3xl font-semibold text-gold">{formatMoney(pending.amount)}</p>
+            <p className="num text-3xl font-semibold text-accent">{formatMoney(pending.amount)}</p>
             <p>
               <span className="text-muted">À :</span> {pending.label}
             </p>
@@ -273,7 +273,7 @@ export function PaymentPage() {
             {payment.isError && (
               <p
                 role="alert"
-                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-neutral-200"
+                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-fg/90"
               >
                 {errorMessage(payment.error)}
               </p>

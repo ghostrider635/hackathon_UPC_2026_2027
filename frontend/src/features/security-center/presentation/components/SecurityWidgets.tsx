@@ -44,7 +44,7 @@ const severityIcon: Record<NotificationSeverity, typeof Info> = {
   critical: ShieldAlert,
 };
 const severityTone: Record<NotificationSeverity, string> = {
-  info: 'text-gold',
+  info: 'text-accent',
   success: 'text-success',
   warning: 'text-warning',
   critical: 'text-danger',
@@ -70,7 +70,7 @@ export function NotificationList({ items }: { items: readonly SecurityNotificati
                 {n.title}
                 {!n.isRead && <Badge tone="gold">Nouveau</Badge>}
               </p>
-              <p className="mt-0.5 text-sm text-neutral-300">{n.message}</p>
+              <p className="mt-0.5 text-sm text-fg/80">{n.message}</p>
               <p className="mt-1 text-xs text-muted">{formatRelative(n.createdAt)}</p>
             </div>
             {!n.isRead && (
@@ -96,12 +96,12 @@ export function NotificationBell({ to }: { to: string }) {
   return (
     <Link
       to={to}
-      className="relative rounded-xl p-2 text-muted transition-colors hover:bg-ink-800 hover:text-gold"
+      className="relative rounded-xl p-2 text-muted transition-colors hover:bg-ink-800 hover:text-accent"
       aria-label={`Notifications${count ? ` : ${count} non lues` : ''}`}
     >
-      {count ? <BellRing className="h-5 w-5 text-gold" /> : <Bell className="h-5 w-5" />}
+      {count ? <BellRing className="h-5 w-5 text-accent" /> : <Bell className="h-5 w-5" />}
       {count > 0 && (
-        <span className="num absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-ink-950">
+        <span className="num absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-on-gold">
           {count}
         </span>
       )}
@@ -118,7 +118,7 @@ export function SessionList({ sessions }: { sessions: readonly UserSession[] }) 
         {sessions.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
             <MonitorSmartphone
-              className={cn('h-5 w-5 shrink-0', s.current ? 'text-gold' : 'text-muted')}
+              className={cn('h-5 w-5 shrink-0', s.current ? 'text-accent' : 'text-muted')}
               aria-hidden
             />
             <div className="min-w-0 flex-1">
@@ -149,7 +149,7 @@ export function SessionList({ sessions }: { sessions: readonly UserSession[] }) 
         onCancel={() => setTarget(null)}
         onConfirm={() => target && revoke.mutate(target, { onSuccess: () => setTarget(null) })}
       >
-        <p className="text-sm text-neutral-300">
+        <p className="text-sm text-fg/80">
           L’appareil « {target?.deviceLabel} » sera immédiatement déconnecté.
         </p>
       </ConfirmDialog>
@@ -170,7 +170,7 @@ export function DeviceList({ sessions }: { sessions: readonly UserSession[] }) {
           )}
         >
           <p className="flex items-center gap-2 text-sm font-medium">
-            <MonitorSmartphone className="h-4 w-4 text-gold" aria-hidden /> {d.label}
+            <MonitorSmartphone className="h-4 w-4 text-accent" aria-hidden /> {d.label}
           </p>
           <p className="mt-1 text-xs text-muted">
             Vu {formatRelative(d.lastSeen)} · {d.countries.join(', ')}
@@ -191,7 +191,7 @@ export function AIStatusBanner() {
   return (
     <div
       role="status"
-      className="flex items-start gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2.5 text-sm text-neutral-200 sm:px-6"
+      className="flex items-start gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2.5 text-sm text-fg/90 sm:px-6"
     >
       <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
       <p>
@@ -212,16 +212,16 @@ export function PendingVerificationsBanner() {
       to="/app/security"
       className="flex items-center gap-3 rounded-card border border-gold/50 bg-gold/10 p-4 transition-colors hover:bg-gold/15"
     >
-      <AlertTriangle className="h-6 w-6 shrink-0 text-gold" aria-hidden />
+      <AlertTriangle className="h-6 w-6 shrink-0 text-accent" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-white">
+        <p className="font-semibold text-fg">
           {pending.length} opération{pending.length > 1 ? 's' : ''} à vérifier
         </p>
-        <p className="text-xs text-gold-soft">
+        <p className="text-xs text-accent-soft">
           Confirmez ou contestez avant expiration ({formatDateTime(pending[0]?.expiresAt ?? new Date())}).
         </p>
       </div>
-      <span className="text-sm font-semibold text-gold">Vérifier →</span>
+      <span className="text-sm font-semibold text-accent">Vérifier →</span>
     </Link>
   );
 }

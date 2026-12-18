@@ -8,9 +8,9 @@ const tones: Record<Tone, string> = {
   success: 'bg-success/10 text-success border-success/30',
   warning: 'bg-warning/10 text-warning border-warning/30',
   danger: 'bg-danger/10 text-danger border-danger/30',
-  critical: 'bg-critical/25 text-white border-critical/70',
-  neutral: 'bg-ink-800 text-neutral-300 border-ink-700',
-  gold: 'bg-gold/10 text-gold border-gold/40',
+  critical: 'bg-critical/25 text-fg border-critical/70',
+  neutral: 'bg-ink-800 text-fg/80 border-ink-700',
+  gold: 'bg-gold/10 text-accent border-gold/40',
 };
 
 export function Badge({

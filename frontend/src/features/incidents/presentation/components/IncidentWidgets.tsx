@@ -37,13 +37,13 @@ function FeedItem({ d }: { d: AIDecisionEvent }) {
   const content = (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Bot className="h-4 w-4 text-gold" aria-hidden />
+        <Bot className="h-4 w-4 text-accent" aria-hidden />
         <span className="text-sm font-medium">{agentLabel(d.agent)}</span>
         <DecisionBadge decision={d.decision} />
         <RiskBadge level={d.riskLevel} prefix={false} />
         <span className="num ml-auto text-xs text-muted">{formatTime(d.createdAt)}</span>
       </div>
-      <p className="mt-1.5 text-sm text-neutral-300">{d.reason}</p>
+      <p className="mt-1.5 text-sm text-fg/80">{d.reason}</p>
       {d.recommendedActions.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Actions recommandées et résultat">
           {d.recommendedActions.map((a) => {
@@ -99,7 +99,7 @@ export function IncidentFeed({ limit = 15 }: { limit?: number }) {
         subtitle="Actualisation toutes les 5 secondes"
         icon={<Radio className="h-4 w-4" />}
         action={
-          <span className="flex items-center gap-1.5 text-xs text-gold">
+          <span className="flex items-center gap-1.5 text-xs text-accent">
             <span className="h-2 w-2 animate-pulse-dot rounded-full bg-gold" aria-hidden /> Live
           </span>
         }
@@ -135,7 +135,7 @@ const kindIcon: Record<TimelineEntry['kind'], typeof Activity> = {
 };
 const dotTone: Record<TimelineTone, string> = {
   neutral: 'border-ink-700 bg-ink-800 text-muted',
-  gold: 'border-gold/50 bg-gold/10 text-gold',
+  gold: 'border-gold/50 bg-gold/10 text-accent',
   success: 'border-success/50 bg-success/10 text-success',
   warning: 'border-warning/50 bg-warning/10 text-warning',
   danger: 'border-danger/50 bg-danger/10 text-danger',
@@ -166,7 +166,7 @@ export function Timeline({ entries }: { entries: readonly TimelineEntry[] }) {
               <Icon className="h-3.5 w-3.5" />
             </span>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span className="font-semibold uppercase tracking-wider text-gold">{KIND_LABEL[e.kind]}</span>
+              <span className="font-semibold uppercase tracking-wider text-accent">{KIND_LABEL[e.kind]}</span>
               <span className="num">{formatTime(e.at)}</span>
               <span>· {formatRelative(e.at)}</span>
               {e.actor && (
@@ -176,7 +176,7 @@ export function Timeline({ entries }: { entries: readonly TimelineEntry[] }) {
               )}
             </div>
             <p className="mt-0.5 text-sm font-medium">{e.title}</p>
-            <p className="mt-0.5 text-sm text-neutral-300">{e.description}</p>
+            <p className="mt-0.5 text-sm text-fg/80">{e.description}</p>
           </li>
         );
       })}

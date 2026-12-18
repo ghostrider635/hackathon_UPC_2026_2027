@@ -9,7 +9,7 @@ import {
 import { cn } from '../cn';
 
 const controlBase =
-  'w-full rounded-xl border bg-ink-950 px-3.5 text-sm text-white placeholder:text-neutral-500 transition-colors duration-150 ' +
+  'w-full rounded-xl border bg-ink-950 px-3.5 text-sm text-fg placeholder:text-muted transition-colors duration-150 ' +
   'focus:border-gold focus:shadow-glow focus:outline-none disabled:opacity-60';
 
 interface FieldShellProps {
@@ -23,7 +23,7 @@ interface FieldShellProps {
 function FieldShell({ label, error, hint, id, children }: FieldShellProps) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-neutral-300">
+      <label htmlFor={id} className="block text-xs font-medium text-fg/80">
         {label}
       </label>
       {children}

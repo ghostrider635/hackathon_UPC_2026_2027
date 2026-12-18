@@ -1,13 +1,27 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0A0A0A" />
     <title>RAWSECURE</title>
+    <script>
+      // Applique le thème avant le premier affichage (évite un flash sombre en mode clair).
+      // Même clé que THEME_STORAGE_KEY dans src/core/presentation/theme/theme.tsx.
+      (function () {
+        var t = 'dark';
+        try {
+          var s = localStorage.getItem('rawsecure.theme');
+          if (s === 'dark' || s === 'light') t = s;
+          else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches)
+            t = 'light';
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
   </head>
-  <body class="bg-ink-950 text-white">
+  <body class="bg-ink-950 text-fg">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

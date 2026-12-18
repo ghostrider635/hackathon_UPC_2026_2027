@@ -13,3 +13,4 @@ export * from './ui/Pagination';
 export * from './feedback/toast';
 export * from './feedback/ErrorBoundary';
 export * from './layout/PageHeader';
+export * from './theme/theme';

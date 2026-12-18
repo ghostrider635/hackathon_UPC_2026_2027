@@ -48,7 +48,7 @@ export function Logo({ className, compact = false }: { className?: string; compa
       role="img"
       aria-label="RawSecure"
       className={cn(
-        'inline-flex select-none items-baseline font-logo text-[1.65rem] font-bold leading-none tracking-[0.015em] text-white',
+        'inline-flex select-none items-baseline font-logo text-[1.65rem] font-bold leading-none tracking-[0.015em] text-fg',
         className,
       )}
     >
