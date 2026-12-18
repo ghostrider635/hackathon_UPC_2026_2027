@@ -1,6 +1,6 @@
 # Outils de développement, de test et d'audit (non déployés)
 -r requirements.txt
-pytest>=8.0
+pytest>=9.2.0
 pytest-django>=4.9
 pip-audit>=2.7       # OWASP A03 : vulnérabilités connues (base OSV/PyPI)
 pip-tools>=7.4       # génération du lock avec hashes
