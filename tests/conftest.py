@@ -1,12 +1,14 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import Account, Customer
+from apps.accounts.models import Account, Beneficiary, Customer
 from apps.ai_integration.services import ai_client as ai_module
 from apps.ai_integration.services.contracts import AIUnavailableError, CyberAnalysisResult, FraudAnalysisResult
 from apps.core.enums import AccountStatus
@@ -91,6 +93,7 @@ def client_for(username: str, ip: str = "10.0.0.10") -> APIClient:
     assert response.status_code == 200, response.content
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['token']}")
     client.session_id = str(response.data["session_id"])
+    client.customer = Customer.objects.filter(user__username=username).first()
     return client
 
 
@@ -130,11 +133,30 @@ def service_client():
     return client
 
 
+def ensure_beneficiary(owner: Customer, destination: Account, alias: str = "Bénéficiaire test", age_days: int = 30):
+    """Bénéficiaire enregistré (ancien par défaut : « connu »), seule destination possible d'un virement."""
+    beneficiary, created = Beneficiary.objects.get_or_create(customer=owner, account=destination,
+                                                             defaults={"alias": alias})
+    if created and age_days:
+        Beneficiary.objects.filter(pk=beneficiary.pk).update(created_at=timezone.now() - timedelta(days=age_days))
+    return beneficiary
+
+
 def transfer(client, source: Account, destination: Account, amount: str, key: str | None = None, **extra):
-    body = {"source_account_id": str(source.pk), "destination_account_number": destination.account_number,
-            "amount": amount, **extra}
+    """POST /api/client/transfers au format du frontend ({account_id, beneficiary_id, amount, currency})."""
+    owner = getattr(client, "customer", None) or source.customer
+    beneficiary = ensure_beneficiary(owner, destination)
+    body = {"account_id": str(source.pk), "beneficiary_id": str(beneficiary.pk), "amount": amount,
+            "currency": source.currency, **extra}
     headers = {"HTTP_IDEMPOTENCY_KEY": key or f"key-{uuid.uuid4().hex}"}
     return client.post("/api/client/transfers", body, format="json", **headers)
+
+
+def tx_of(response):
+    """Transaction réelle derrière une réponse (l'identifiant exposé au frontend est la référence TX-…)."""
+    from apps.transactions.models import Transaction
+
+    return Transaction.objects.get(reference=response.data["id"])
 
 
 def execute_action(client, action_type, target_type, target_id, action_id=None, **extra):

@@ -32,6 +32,9 @@ def syanbank_security_checks(app_configs, **kwargs):
             issues.append(Error("ALLOWED_HOSTS ne doit pas contenir '*'.", id="syanbank.E004"))
         if settings.DEMO_OTP_IN_NOTIFICATION:
             issues.append(Error("DEMO_OTP_IN_NOTIFICATION expose l'OTP : interdit hors DEBUG.", id="syanbank.E005"))
+        if settings.DEMO_MODE:
+            issues.append(Error("DEMO_MODE expose /api/demo/* (scénarios d'attaque) : interdit hors DEBUG.",
+                                id="syanbank.E010"))
         if settings.AI_MODE == "mock" or settings.AI_MOCK_FAIL:
             issues.append(Warning("Moteur IA simulé (AI_MODE=mock) en production.", id="syanbank.W001"))
         if settings.AI_BASE_URL.startswith("http://"):

@@ -24,10 +24,9 @@ MAX_INSPECTED_BODY = 1024 * 1024
 
 
 def _error(code: str, message: str, status: int, request, details=None, headers=None):
-    response = JsonResponse(
-        {"error": {"code": code, "message": message, "details": details or {}}, "request_id": getattr(request, "request_id", None)},
-        status=status,
-    )
+    from apps.core.exceptions import _error_body
+
+    response = JsonResponse(_error_body(code, message, details, request), status=status)
     for key, value in (headers or {}).items():
         response[key] = value
     return response

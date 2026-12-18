@@ -47,7 +47,7 @@ class _ConfigurableThrottle(SimpleRateThrottle):
         return allowed
 
 
-SENSITIVE_SCOPES = {"login", "transfer", "verification", "agent_action"}
+SENSITIVE_SCOPES = {"login", "transfer", "verification", "agent_action", "register"}
 
 
 class IdentityRateThrottle(_ConfigurableThrottle):
@@ -70,6 +70,12 @@ class VerificationThrottle(_ConfigurableThrottle):
 
 class AgentActionThrottle(_ConfigurableThrottle):
     scope = "agent_action"
+
+
+class RegisterThrottle(_ConfigurableThrottle):
+    """Inscription en ligne : création de comptes en masse (OWASP API6)."""
+
+    scope = "register"
 
 
 class AdminHeavyThrottle(_ConfigurableThrottle):

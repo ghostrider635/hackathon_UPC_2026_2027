@@ -21,7 +21,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services import audit_service
 from apps.core.actors import Actor
 from apps.core.authentication import BankSessionAuthentication
-from apps.core.enums import INCIDENT_OPEN_STATUSES, IncidentStatus, NotificationRecipient, OutboundStatus
+from apps.core.enums import INCIDENT_OPEN_STATUSES, NotificationRecipient, OutboundStatus
 from apps.core.permissions import HasBankPermission, IsBankAdmin
 from apps.core.throttling import AdminHeavyThrottle, IdentityRateThrottle
 from apps.core.utils import get_client_ip
@@ -29,8 +29,6 @@ from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
 from apps.security.models import Incident, RateLimitRule, SecurityEvent
 from apps.security.serializers import (
-    IncidentSerializer,
-    IncidentStatusSerializer,
     RateLimitRuleSerializer,
     SecurityEventSerializer,
 )
@@ -138,11 +136,6 @@ class OutboxFlushView(AdminMixin, APIView):
 # --------------------------------------------------------------------------- #
 # Transactions
 # --------------------------------------------------------------------------- #
-class TransactionListView(FilteredListView):
-    serializer_class = AdminTransactionSerializer
-    queryset = Transaction.objects.select_related("source_account__customer", "destination_account")
-    filter_fields = ("status", "risk_level", "ai_decision")
-
 
 class TransactionDetailView(AdminMixin, generics.RetrieveAPIView):
     serializer_class = AdminTransactionSerializer
@@ -217,29 +210,6 @@ class SessionRevokeView(AdminMixin, APIView):
 # --------------------------------------------------------------------------- #
 # Sécurité, IA, audit
 # --------------------------------------------------------------------------- #
-class IncidentListView(FilteredListView):
-    serializer_class = IncidentSerializer
-    queryset = Incident.objects.select_related("transaction", "customer")
-    filter_fields = ("status", "incident_type", "risk_level")
-
-
-class IncidentStatusView(AdminMixin, APIView):
-    permission_classes = [HasBankPermission("security.manage_incident")]
-
-    def patch(self, request, incident_id):
-        data = IncidentStatusSerializer(data=request.data)
-        data.is_valid(raise_exception=True)
-        incident = generics.get_object_or_404(Incident, pk=incident_id)
-        previous = incident.status
-        incident.status = data.validated_data["status"]
-        if incident.status in (IncidentStatus.RESOLVED, IncidentStatus.FALSE_POSITIVE):
-            incident.resolved_at = timezone.now()
-        incident.save(update_fields=["status", "resolved_at", "updated_at"])
-        audit_service.record(
-            "INCIDENT_STATUS_CHANGED", actor=self.actor(), target_type="INCIDENT", target_id=incident.reference,
-            details={"from": previous, "to": incident.status, "note": data.validated_data["note"]},
-        )
-        return Response(IncidentSerializer(incident).data)
 
 
 class SecurityEventListView(FilteredListView):

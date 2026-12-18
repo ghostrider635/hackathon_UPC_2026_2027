@@ -42,6 +42,13 @@ def main() -> None:
     # Évite toute connexion : version serveur supposée.
     if args.vendor == "postgresql":
         connection.__dict__["pg_version"] = 160000
+        # Les AddField avec valeur par défaut passent des paramètres : psycopg
+        # les compose via un curseur (donc une connexion). On les cite hors ligne.
+        from psycopg import sql as pg_sql
+
+        connection.ops.compose_sql = lambda query, params: (
+            query % tuple(pg_sql.quote(p) for p in params) if params else query
+        )
     else:
         connection.__dict__["mysql_server_data"] = {
             "version": "8.0.36", "sql_mode": "STRICT_TRANS_TABLES", "default_storage_engine": "InnoDB",

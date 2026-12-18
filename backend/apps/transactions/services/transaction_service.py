@@ -83,6 +83,7 @@ class TransferRequest:
     channel: str = "WEB"
     client_ip: str | None = None
     device_id: str = ""
+    type: str = "TRANSFER"  # TRANSFER | PAYMENT : même circuit de contrôles et d'analyse IA
 
 
 def _reference() -> str:
@@ -97,6 +98,7 @@ def _fingerprint(req: TransferRequest) -> str:
             "amount": str(req.amount),
             "currency": req.currency or "",
             "description": req.description,
+            "type": req.type,
         }
     )
 
@@ -185,6 +187,7 @@ def initiate_transfer(req: TransferRequest) -> tuple[Transaction, bool]:
                 currency=currency,
                 description=req.description,
                 channel=req.channel,
+                type=req.type,
                 status=TransactionStatus.PENDING_ANALYSIS,
                 client_ip=req.client_ip,
                 device_id=req.device_id,

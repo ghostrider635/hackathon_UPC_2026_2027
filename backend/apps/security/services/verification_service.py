@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from apps.audit.services import audit_service
 from apps.core.actors import Actor
-from apps.core.enums import IncidentType, Origin, RiskLevel, TransactionStatus, VerificationStatus
+from apps.core.enums import IncidentType, Origin, RiskLevel, SecurityEventType, TransactionStatus, VerificationStatus
 from apps.core.exceptions import BusinessRuleError, ConflictError, DomainError, NotFoundError
 from apps.security.models import Verification
 
@@ -80,8 +80,15 @@ def _finalize(verification: Verification, status: str) -> None:
     event_dispatcher.enqueue_client_response(verification)
 
 
-def respond(verification_id, *, user, decision: str, code: str | None, ip: str | None = None) -> Verification:
-    """Réponse du client. Les erreurs sont levées APRÈS commit de l'état (tentatives, expiration)."""
+def respond(verification_id, *, user, decision: str, code: str | None = None, ip: str | None = None,
+            password: str | None = None) -> Verification:
+    """
+    Réponse du client. Les erreurs sont levées APRÈS commit de l'état (tentatives, expiration).
+
+    Preuve d'identité : code OTP (`code`) OU ré-authentification par mot de passe (`password`,
+    parcours du frontend). En mode mot de passe, la preuve est exigée pour confirmer ET pour contester ;
+    chaque échec consomme une tentative (mêmes plafond et conséquences qu'un mauvais code).
+    """
     from apps.notifications.services import notification_service
     from apps.security.services import security_service
     from apps.transactions.services import transaction_service
@@ -102,6 +109,38 @@ def respond(verification_id, *, user, decision: str, code: str | None, ip: str |
             _expire_locked(verification)
             error = BusinessRuleError("Vérification expirée", code="VERIFICATION_EXPIRED")
 
+        elif (password is not None and not user.check_password(password)) or (
+            password is None and decision != DENY
+            and not (bool(code) and hmac.compare_digest(_hash_code(verification.id, code), verification.code_hash))
+        ):
+            step_up = password is not None
+            if step_up:
+                security_service.record_event(
+                    SecurityEventType.STEP_UP_FAILED, RiskLevel.MEDIUM, ip=ip, user=user,
+                    details={"verification_id": str(verification.id)},
+                )
+            verification.attempts += 1
+            remaining = verification.max_attempts - verification.attempts
+            if remaining <= 0:
+                _finalize(verification, VerificationStatus.DENIED)
+                if verification.transaction_id:
+                    transaction_service.suspend_transaction(
+                        verification.transaction_id, reason="Trop d'échecs de vérification", actor=Actor.system()
+                    )
+                notification_service.notify_admins(
+                    "Échecs répétés de vérification",
+                    f"Vérification {verification.id} : nombre maximal de tentatives atteint.",
+                    severity=RiskLevel.HIGH, related_type="VERIFICATION", related_id=verification.id,
+                )
+                error = BusinessRuleError("Nombre maximal de tentatives atteint", code="VERIFICATION_FAILED")
+            else:
+                verification.save(update_fields=["attempts"])
+                error = BusinessRuleError(
+                    "Vérification d'identité échouée : mot de passe incorrect" if step_up else "Code de vérification invalide",
+                    code="STEP_UP_FAILED" if step_up else "INVALID_CODE",
+                    details={"remaining_attempts": remaining},
+                )
+
         elif decision == DENY:
             _finalize(verification, VerificationStatus.DENIED)
             if verification.transaction_id:
@@ -114,36 +153,15 @@ def respond(verification_id, *, user, decision: str, code: str | None, ip: str |
                     transaction_obj=tx, customer=verification.customer, actor=actor,
                 )
 
-        else:  # CONFIRM
-            valid = bool(code) and hmac.compare_digest(_hash_code(verification.id, code), verification.code_hash)
-            if not valid:
-                verification.attempts += 1
-                remaining = verification.max_attempts - verification.attempts
-                if remaining <= 0:
-                    _finalize(verification, VerificationStatus.DENIED)
-                    if verification.transaction_id:
-                        transaction_service.suspend_transaction(
-                            verification.transaction_id, reason="Trop d'échecs de code de vérification", actor=Actor.system()
-                        )
-                    notification_service.notify_admins(
-                        "Échecs répétés de vérification",
-                        f"Vérification {verification.id} : nombre maximal de tentatives atteint.",
-                        severity=RiskLevel.HIGH, related_type="VERIFICATION", related_id=verification.id,
-                    )
-                    error = BusinessRuleError("Nombre maximal de tentatives atteint", code="VERIFICATION_FAILED")
-                else:
-                    verification.save(update_fields=["attempts"])
-                    error = BusinessRuleError(
-                        "Code de vérification invalide", code="INVALID_CODE", details={"remaining_attempts": remaining}
-                    )
-            else:
-                _finalize(verification, VerificationStatus.CONFIRMED)
-                if verification.transaction_id:
-                    transaction_service.complete_after_verification(verification.transaction_id, actor=actor)
+        else:  # CONFIRM, preuve d'identité valide
+            _finalize(verification, VerificationStatus.CONFIRMED)
+            if verification.transaction_id:
+                transaction_service.complete_after_verification(verification.transaction_id, actor=actor)
 
         audit_service.record(
             "VERIFICATION_RESPONSE", actor=actor, target_type="VERIFICATION", target_id=verification.id,
-            details={"decision": decision, "status": verification.status, "attempts": verification.attempts},
+            details={"decision": decision, "status": verification.status, "attempts": verification.attempts,
+                     "proof": "password" if password is not None else "otp"},
         )
 
     if error:

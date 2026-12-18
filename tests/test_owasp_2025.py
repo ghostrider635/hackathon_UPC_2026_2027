@@ -35,14 +35,22 @@ class TestA01AccessControl:
 
         make_customer("eve", "CUS-E", "ACC-EVE-0001")
         eve = client_for("eve")
-        assert eve.get(f"/api/client/transfers/{tx['id']}").status_code == 404
+        listed = eve.get("/api/client/transactions").json()
+        assert listed["total"] == 0 and tx["id"] not in str(listed)
+        # le bénéficiaire d'Alice n'est pas utilisable par Ève
+        from apps.accounts.models import Beneficiary
+
+        foreign = Beneficiary.objects.get(customer=alice[0])
+        body = {"account_id": str(alice[1].pk), "beneficiary_id": str(foreign.pk), "amount": "1.00", "currency": "USD"}
+        response = eve.post("/api/client/transfers", body, format="json", HTTP_IDEMPOTENCY_KEY="eve-key-0001")
+        assert response.status_code == 404
 
     def test_client_cannot_reach_admin_or_service(self, alice_client):
         assert alice_client.get("/api/admin/dashboard").status_code == 403
         assert execute_action(alice_client, "NOTIFY_ADMIN", "IP", "1.2.3.4").status_code == 401
 
     def test_service_key_cannot_reach_client_or_admin(self, service_client):
-        assert service_client.get("/api/client/me").status_code == 401
+        assert service_client.get("/api/auth/me").status_code == 401
         assert service_client.get("/api/admin/dashboard").status_code == 401
 
     def test_admin_ip_allowlist(self, admin_client, settings):
@@ -144,19 +152,22 @@ class TestA04Crypto:
 # --------------------------------------------------------------------------- #
 class TestA05Injection:
     @pytest.mark.parametrize("payload", [
-        {"destination_account_number": "ACC'; DROP TABLE accounts;--"},
+        {"beneficiary_id": "x'; DROP TABLE accounts;--"},
         {"description": "<script>alert(1)</script>"},
         {"description": "ligne1\nFAKE LOG ENTRY"},
         {"currency": "usd"},
     ])
     def test_transfer_input_is_strictly_validated(self, alice, bob, alice_client, payload):
-        body = {"source_account_id": str(alice[1].pk), "destination_account_number": bob[1].account_number,
-                "amount": "1.00", **payload}
+        from .conftest import ensure_beneficiary
+
+        beneficiary = ensure_beneficiary(alice[0], bob[1])
+        body = {"account_id": str(alice[1].pk), "beneficiary_id": str(beneficiary.pk), "amount": "1.00",
+                "currency": "USD", **payload}
         response = alice_client.post("/api/client/transfers", body, format="json", HTTP_IDEMPOTENCY_KEY="inj-key-0001")
         assert response.status_code == 400
 
     def test_xss_in_query_is_blocked(self, alice_client):
-        response = alice_client.get("/api/client/transfers?status=<script>alert(1)</script>")
+        response = alice_client.get("/api/client/transactions?search=<script>alert(1)</script>")
         assert response.status_code == 400
         assert events(SecurityEventType.SUSPICIOUS_INPUT).exists()
 
@@ -216,7 +227,7 @@ class TestA07Authentication:
 
     def test_absolute_session_lifetime(self, alice, alice_client):
         BankSession.objects.filter(pk=alice_client.session_id).update(created_at=timezone.now() - timedelta(hours=9))
-        assert alice_client.get("/api/client/me").status_code == 401
+        assert alice_client.get("/api/auth/me").status_code == 401
 
     def test_admin_session_ttl_is_shorter(self, admin_client, settings):
         session = BankSession.objects.get(pk=admin_client.session_id)
@@ -229,11 +240,11 @@ class TestA07Authentication:
         client_for("alice")
         client_for("alice")
         assert BankSession.objects.filter(user__username="alice", status=SessionStatus.ACTIVE).count() == 2
-        assert first.get("/api/client/me").status_code == 401  # la plus ancienne est révoquée
+        assert first.get("/api/auth/me").status_code == 401  # la plus ancienne est révoquée
 
     def test_ip_change_raises_anomaly_and_revokes_admin(self, alice, alice_client, admin_client):
         alice_client.defaults["REMOTE_ADDR"] = "10.55.0.1"
-        assert alice_client.get("/api/client/me").status_code == 200  # client : signalé, non bloqué
+        assert alice_client.get("/api/auth/me").status_code == 200  # client : signalé, non bloqué
         admin_client.defaults["REMOTE_ADDR"] = "10.55.0.2"
         assert admin_client.get("/api/admin/dashboard").status_code == 401  # admin : session révoquée
         assert events(SecurityEventType.SESSION_ANOMALY).count() == 2
@@ -330,7 +341,7 @@ class TestA10ExceptionalConditions:
 
         fake_ai.on_analyze = boom
         response = transfer(alice_client, alice[1], bob[1], "25.00")
-        assert response.status_code == 202
+        assert response.status_code == 200  # contrat frontend : PENDING_ANALYSIS, jamais une 5xx
         assert response.data["status"] == "PENDING_ANALYSIS"
         assert Account.objects.get(pk=alice[1].pk).balance == Decimal("10000.00")
 

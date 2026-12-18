@@ -36,7 +36,7 @@ une classe de tests par catégorie.
 | **API6** | Unrestricted Access to Sensitive Business Flows | Flux virement : idempotence, plafond journalier, vélocité horaire, OTP borné, débit seulement après analyse et contrôles. **Anti-énumération des bénéficiaires** : au-delà de `BENEFICIARY_LOOKUP_MAX_FAILURES` comptes destinataires inconnus, les virements du client sont bloqués (`429`) et un événement `BENEFICIARY_ENUMERATION` part vers l'IA. Une décision IA `ALLOW` ne contourne jamais le solde. | `security_service.ensure_beneficiary_lookup_allowed` |
 | **API7** | Server Side Request Forgery | Le backend n'appelle **qu'une** destination, fixée par `.env` (`AI_BASE_URL`) et validée au démarrage (schéma http(s), sans identifiants, query ni fragment : erreur `E007`). Chemins sortants constants. Aucune entrée client ne contient d'URL. Redirections et proxys implicites refusés. | `core/checks.py`, `ai_integration/services/ai_client.py` |
 | **API8** | Security Misconfiguration | Voir A02. En plus : `/health` public réduit à `{"status"}` (détails réservés au service), CORS joker interdit (`E008`), JSON uniquement (`415` sinon), méthodes non déclarées `405`, clés de rotation faibles refusées (`E009`). | `core/views.py`, `core/checks.py` |
-| **API9** | Improper Inventory Management | **Inventaire généré** des 37 routes (méthodes, authentification, permissions, quotas) : [docs/API_INVENTORY.md](API_INVENTORY.md), produit par `tools/api_inventory.py`. Un test échoue si une route apparaît sans être inventoriée, ou sans authentification explicite. En-tête `X-API-Version: 1` sur chaque réponse. Admin Django désactivé hors DEBUG. | `tools/api_inventory.py`, `core/middleware/security_headers.py` |
+| **API9** | Improper Inventory Management | **Inventaire généré** des 52 routes (méthodes, authentification, permissions, quotas) : [docs/API_INVENTORY.md](API_INVENTORY.md), produit par `tools/api_inventory.py`. Un test échoue si une route apparaît sans être inventoriée, ou sans authentification explicite. En-tête `X-API-Version: 1` sur chaque réponse. Admin Django désactivé hors DEBUG. | `tools/api_inventory.py`, `core/middleware/security_headers.py` |
 | **API10** | Unsafe Consumption of APIs | Les réponses de l'IA sont des **entrées non fiables** : TLS vérifié, pas de redirection, `Content-Type: application/json` exigé, taille bornée, contrat validé (enums, `risk_score` ∈ [0,100], `analysis_id` en liste blanche), textes assainis (contrôles, bidi, balises, longueur), action IA soumise à la politique et aux contrôles bancaires. **Disjoncteur** : après `AI_CIRCUIT_FAILURE_THRESHOLD` échecs, l'IA est court-circuitée `AI_CIRCUIT_OPEN_SECONDS` (repli sûr immédiat, aucun débit). | `ai_integration/services/{ai_client,contracts}.py`, `core/utils.py::clean_text` |
 
 ## Checklist de mise en production
@@ -57,7 +57,25 @@ SECURE_PROXY_SSL_HEADER_ENABLED=true
 SILENCED_SYSTEM_CHECKS=
 ```
 
+DEMO_MODE=false                                  # panneau démo : refusé en production (E010)
+```
+
 Puis : `python manage.py check --deploy --fail-level ERROR` doit retourner 0 problème.
+
+## Intégration du frontend RawSecure (`apps/web_api`)
+
+- **Step-up par mot de passe** : une transaction `VERIFY` se confirme ou se refuse avec le mot de passe du client
+  (vérifié par Argon2id). Chaque échec consomme un essai (3 max) et produit un événement `STEP_UP_FAILED` analysé par
+  l'agent cyber ; au 3ᵉ échec la vérification passe `DENIED` et la transaction est suspendue. Le mot de passe n'est
+  jamais transmis à l'IA ni journalisé (l'audit ne garde que le mode de preuve).
+- **Confidentialité des virements reçus** (API1/API3) : le destinataire voit uniquement les crédits **exécutés**, sans
+  `risk_level`, `ai_decision`, `ai_reason` ni incident de l'émetteur.
+- **Inscription libre** : quota dédié `THROTTLE_REGISTER`, validateurs de mot de passe Django, désactivable
+  (`SELF_REGISTRATION_ENABLED=false`) ; le compte créé a un solde nul.
+- **Ajout de bénéficiaire** : soumis à la garde anti-énumération (API6) ; événement `BENEFICIARY_ADDED` ; l'âge du
+  bénéficiaire est transmis à l'IA (`beneficiary_added_hours_ago`).
+- **Mode démo** : `/api/demo/*` répond `404` hors `DEMO_MODE`, exige une session, n'efface jamais l'audit ;
+  `DEMO_MODE` avec `DJANGO_DEBUG=false` bloque le démarrage (`E010`).
 
 ## Limites connues (hors périmètre hackathon)
 

@@ -82,6 +82,7 @@ INSTALLED_APPS = [
     "apps.transactions",
     "apps.actions",
     "apps.backoffice",
+    "apps.web_api",
 ]
 
 MIDDLEWARE = [
@@ -130,6 +131,14 @@ if DB_ENGINE == "sqlite":
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": env("DB_NAME", str(ROOT_DIR / "db.sqlite3")),
+            # Dev/démo : les livraisons IA asynchrones (threads) et les rappels
+            # de l'IA écrivent en parallèle. IMMEDIATE + WAL + délai d'attente
+            # évitent les « database is locked ». En production : PostgreSQL.
+            "OPTIONS": {
+                "timeout": env_int("SQLITE_TIMEOUT_SECONDS", 20),
+                "transaction_mode": "IMMEDIATE",
+                "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",
+            },
         }
     }
 elif DB_ENGINE in {"postgresql", "postgres"}:
@@ -224,7 +233,8 @@ CORS_ALLOW_HEADERS = (
     "x-request-id",
     "x-device-id",
 )
-CORS_EXPOSE_HEADERS = ("x-request-id", "idempotent-replayed")
+# Retry-After doit être exposé : sinon le navigateur ne laisse pas le frontend lire le délai d'attente (429)
+CORS_EXPOSE_HEADERS = ("x-request-id", "idempotent-replayed", "retry-after", "x-api-version")
 
 # --------------------------------------------------------------------------- #
 # OWASP A02 — configuration sécurisée (en-têtes, TLS, tailles de requête)
@@ -264,6 +274,7 @@ API_THROTTLE_RATES = {
     "verification": env("THROTTLE_VERIFICATION", "10/minute"),
     "agent_action": env("THROTTLE_AGENT_ACTION", "120/minute"),
     "admin_heavy": env("THROTTLE_ADMIN_HEAVY", "6/minute"),
+    "register": env("THROTTLE_REGISTER", "5/hour"),
 }
 # OWASP API6 — anti-énumération des numéros de compte via les virements
 BENEFICIARY_LOOKUP_MAX_FAILURES = env_int("BENEFICIARY_LOOKUP_MAX_FAILURES", 10)
@@ -353,6 +364,17 @@ LOGIN_LOCK_MINUTES = env_int("LOGIN_LOCK_MINUTES", 15)
 VERIFICATION_TTL_MINUTES = env_int("VERIFICATION_TTL_MINUTES", 10)
 VERIFICATION_MAX_ATTEMPTS = env_int("VERIFICATION_MAX_ATTEMPTS", 3)
 DEMO_OTP_IN_NOTIFICATION = env_bool("DEMO_OTP_IN_NOTIFICATION", False)  # simule l'SMS (démo uniquement)
+
+# --- Intégration frontend (apps.web_api) ----------------------------------- #
+# Inscription en ligne : ouvre un compte courant à solde nul (jamais de fonds fictifs)
+SELF_REGISTRATION_ENABLED = env_bool("SELF_REGISTRATION_ENABLED", True)
+REGISTRATION_ACCOUNT_CURRENCY = env("REGISTRATION_ACCOUNT_CURRENCY", "USD")
+# Taux indicatif pour agréger les montants CDF dans les indicateurs du tableau de bord (fonds protégés)
+FX_CDF_PER_USD = env("FX_CDF_PER_USD", "2800")
+# Mise en cache de l'état du moteur IA affiché au frontend (évite de sonder l'IA à chaque écran)
+AI_HEALTH_CACHE_SECONDS = env_int("AI_HEALTH_CACHE_SECONDS", 10)
+# Scénarios de démonstration /api/demo/* : désactivés par défaut, INTERDITS hors DEBUG (check E010)
+DEMO_MODE = env_bool("DEMO_MODE", False)
 RATE_LIMIT_PER_MINUTE = env_int("RATE_LIMIT_PER_MINUTE", 120)
 TRANSFER_MAX_PER_HOUR = env_int("TRANSFER_MAX_PER_HOUR", 10)
 SECURITY_BLOCK_SUSPICIOUS_INPUT = env_bool("SECURITY_BLOCK_SUSPICIOUS_INPUT", True)

@@ -29,6 +29,26 @@ CREATE TABLE "accounts" ("id" uuid NOT NULL PRIMARY KEY, "account_number" varcha
 --
 -- (no-op)
 
+-- ---------------------------------------------------------------- accounts.0003_customer_city_customer_country_merchant_beneficiary
+--
+-- Add field city to customer
+--
+ALTER TABLE "customers" ADD COLUMN "city" varchar(64) DEFAULT '' NOT NULL;
+ALTER TABLE "customers" ALTER COLUMN "city" DROP DEFAULT;
+--
+-- Add field country to customer
+--
+ALTER TABLE "customers" ADD COLUMN "country" varchar(64) DEFAULT '' NOT NULL;
+ALTER TABLE "customers" ALTER COLUMN "country" DROP DEFAULT;
+--
+-- Create model Merchant
+--
+CREATE TABLE "merchants" ("id" uuid NOT NULL PRIMARY KEY, "code" varchar(32) NOT NULL UNIQUE, "name" varchar(120) NOT NULL UNIQUE, "is_active" boolean NOT NULL, "created_at" timestamp with time zone NOT NULL, "account_id" uuid NOT NULL UNIQUE);
+--
+-- Create model Beneficiary
+--
+CREATE TABLE "beneficiaries" ("id" uuid NOT NULL PRIMARY KEY, "alias" varchar(64) NOT NULL, "status" varchar(8) NOT NULL, "created_at" timestamp with time zone NOT NULL, "account_id" uuid NOT NULL, "customer_id" uuid NOT NULL, CONSTRAINT "beneficiaries_unique_per_customer" UNIQUE ("customer_id", "account_id"));
+
 -- ---------------------------------------------------------------- actions.0001_initial
 --
 -- Create model AgentAction
@@ -151,6 +171,12 @@ CREATE TABLE "notifications" ("id" uuid NOT NULL PRIMARY KEY, "recipient_type" v
 --
 -- (no-op)
 
+-- ---------------------------------------------------------------- security.0004_alter_securityevent_event_type
+--
+-- Alter field event_type on securityevent
+--
+-- (no-op)
+
 -- ---------------------------------------------------------------- transactions.0002_append_only_triggers
 
                 CREATE OR REPLACE FUNCTION ledger_entries_append_only() RETURNS trigger AS $$
@@ -162,5 +188,11 @@ CREATE TRIGGER ledger_entries_no_mutation BEFORE UPDATE OR DELETE ON ledger_entr
 -- ---------------------------------------------------------------- transactions.0003_alter_transaction_options
 --
 -- Change Meta options on transaction
+--
+-- (no-op)
+
+-- ---------------------------------------------------------------- transactions.0004_alter_transaction_type
+--
+-- Alter field type on transaction
 --
 -- (no-op)

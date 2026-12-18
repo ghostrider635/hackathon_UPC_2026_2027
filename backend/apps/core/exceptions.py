@@ -100,10 +100,33 @@ class SensitiveDataError(Exception):
 
 
 def _error_body(code: str, message: str, details: Any, request) -> dict:
+    """
+    Format d'erreur uniforme. `detail` et `code` au premier niveau : compatibilité avec le frontend
+    (lecture style FastAPI `{detail, code}`) ; `error{}` reste la forme canonique documentée.
+    """
     return {
         "error": {"code": code, "message": message, "details": details or {}},
+        "detail": message,
+        "code": code,
         "request_id": getattr(request, "request_id", None) if request is not None else None,
     }
+
+
+def _retry_after_seconds(details: dict) -> int:
+    """Durée d'attente annoncée (en-tête Retry-After) pour une limitation métier."""
+    if isinstance(details, dict):
+        if isinstance(details.get("retry_after_seconds"), int):
+            return max(1, details["retry_after_seconds"])
+        if until := details.get("until"):
+            from datetime import datetime
+
+            from django.utils import timezone
+
+            try:
+                return max(1, int((datetime.fromisoformat(until) - timezone.now()).total_seconds()))
+            except (TypeError, ValueError):
+                pass
+    return 60
 
 
 _DRF_CODES = {
@@ -159,7 +182,10 @@ def api_exception_handler(exc, context):
             logger.exception("Journalisation d'échec d'accès impossible")
 
     if isinstance(exc, DomainError):
-        return Response(_error_body(exc.code, exc.message, exc.details, request), status=exc.status_code)
+        response = Response(_error_body(exc.code, exc.message, exc.details, request), status=exc.status_code)
+        if exc.status_code == 429:
+            response["Retry-After"] = str(_retry_after_seconds(exc.details))
+        return response
 
     # OWASP A10 — conditions anormales de requête : refus explicite, jamais une 500
     from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
@@ -172,7 +198,9 @@ def api_exception_handler(exc, context):
 
     response = exception_handler(exc, context)
     if response is not None:
-        code = next((c for cls, c in _DRF_CODES.items() if isinstance(exc, cls)), "API_ERROR")
+        code = getattr(exc, "error_code", None) or next(
+            (c for cls, c in _DRF_CODES.items() if isinstance(exc, cls)), "API_ERROR"
+        )
         if isinstance(exc, drf_exceptions.ValidationError):
             message, details = "Données invalides", response.data
         else:

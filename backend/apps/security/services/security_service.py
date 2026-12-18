@@ -112,7 +112,8 @@ def check_login_allowed(username: str, ip: str | None) -> None:
             f"login-ip:{ip}", SecurityEventType.LOGIN_IP_THROTTLED, RiskLevel.HIGH, ip=ip, path="/api/auth/login",
             details={"failures_window": cache.get(ip_key), "limit": settings.LOGIN_IP_MAX_FAILURES},
         )
-        raise RateLimitedError("Trop de tentatives de connexion depuis cette source")
+        raise RateLimitedError("Trop de tentatives de connexion depuis cette source",
+                               details={"retry_after_seconds": settings.LOGIN_IP_WINDOW_MINUTES * 60})
     if cache.get(lock_key):
         raise AccountLockedError()
 
@@ -152,7 +153,8 @@ def ensure_beneficiary_lookup_allowed(customer, *, ip: str | None, user=None) ->
             ip=ip, user=user, window_seconds=settings.BENEFICIARY_LOOKUP_WINDOW_MINUTES * 60,
             details={"customer_id": str(customer.pk), "unknown_beneficiaries": misses},
         )
-        raise RateLimitedError("Trop de bénéficiaires inconnus : réessayez plus tard")
+        raise RateLimitedError("Trop de bénéficiaires inconnus : réessayez plus tard",
+                               details={"retry_after_seconds": settings.BENEFICIARY_LOOKUP_WINDOW_MINUTES * 60})
 
 
 def register_beneficiary_miss(customer) -> None:
@@ -209,7 +211,7 @@ def check_transfer_velocity(customer, *, ip: str | None, user=None) -> None:
             SecurityEventType.TRANSFER_VELOCITY, RiskLevel.HIGH, ip=ip, user=user,
             details={"customer_id": str(customer.pk), "transfers_last_hour": count, "limit": settings.TRANSFER_MAX_PER_HOUR},
         )
-        raise RateLimitedError("Nombre maximal de virements par heure atteint", details={"limit": settings.TRANSFER_MAX_PER_HOUR})
+        raise RateLimitedError("Nombre maximal de virements par heure atteint", details={"limit": settings.TRANSFER_MAX_PER_HOUR, "retry_after_seconds": 3600})
 
 
 # --------------------------------------------------------------------------- #

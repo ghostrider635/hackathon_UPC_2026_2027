@@ -85,7 +85,7 @@ def test_global_rate_limit(settings, monkeypatch):
     monkeypatch.setattr(security_middleware.time, "time", lambda: 1_800_000_000.0)  # fenêtre figée
     settings.RATE_LIMIT_PER_MINUTE = 3
     client = APIClient(REMOTE_ADDR="10.3.3.3")
-    codes = [client.get("/api/client/me").status_code for _ in range(4)]
+    codes = [client.get("/api/auth/me").status_code for _ in range(4)]
     assert codes[:3] == [401, 401, 401]
     assert codes[3] == 429
     assert SecurityEvent.objects.filter(event_type=SecurityEventType.RATE_LIMITED).count() == 1
@@ -93,4 +93,4 @@ def test_global_rate_limit(settings, monkeypatch):
 
 def test_logout_revokes_session(alice, alice_client):
     assert alice_client.post("/api/auth/logout").status_code == 204
-    assert alice_client.get("/api/client/me").status_code == 401
+    assert alice_client.get("/api/auth/me").status_code == 401

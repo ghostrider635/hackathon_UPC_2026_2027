@@ -4,63 +4,16 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import Customer
 from apps.core.actors import Actor
-from apps.core.authentication import BankSessionAuthentication, ServiceAPIKeyAuthentication
+from apps.core.authentication import ServiceAPIKeyAuthentication
 from apps.core.enums import Origin
 from apps.core.exceptions import NotFoundError
-from apps.core.permissions import IsBankClient, IsService
-from apps.core.throttling import IdentityRateThrottle, VerificationThrottle
-from apps.core.utils import clean_text, get_client_ip
+from apps.core.permissions import IsService
+from apps.core.utils import clean_text
 from apps.transactions.models import Transaction
 
-from .models import Incident, SecurityEvent, Verification
-from .serializers import (
-    IncidentCreateSerializer,
-    IncidentSerializer,
-    VerificationRespondSerializer,
-    VerificationSerializer,
-)
-from .services import security_service, verification_service
-
-
-# --------------------------------------------------------------------------- #
-# Client
-# --------------------------------------------------------------------------- #
-class ClientVerificationListView(generics.ListAPIView):
-    authentication_classes = [BankSessionAuthentication]
-    permission_classes = [IsBankClient]
-    serializer_class = VerificationSerializer
-
-    def get_queryset(self):
-        customer = self.request.user.customer
-        verification_service.expire_overdue(customer)
-        qs = Verification.objects.filter(customer=customer).select_related("transaction")
-        if status := self.request.query_params.get("status"):
-            qs = qs.filter(status=status)
-        return qs
-
-
-class ClientVerificationRespondView(APIView):
-    """POST /api/client/verifications/{id}/respond  {decision: CONFIRM|DENY, code}"""
-
-    authentication_classes = [BankSessionAuthentication]
-    permission_classes = [IsBankClient]
-    throttle_classes = [IdentityRateThrottle, VerificationThrottle]  # OWASP API6 : anti brute-force OTP
-
-    def post(self, request, verification_id):
-        serializer = VerificationRespondSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        verification = verification_service.respond(
-            verification_id,
-            user=request.user,
-            decision=serializer.validated_data["decision"],
-            code=serializer.validated_data.get("code"),
-            ip=get_client_ip(request),
-        )
-        verification.refresh_from_db()
-        body = VerificationSerializer(verification).data
-        if verification.transaction_id:
-            body["transaction_status"] = Transaction.objects.values_list("status", flat=True).get(pk=verification.transaction_id)
-        return Response(body)
+from .models import Incident, SecurityEvent
+from .serializers import IncidentCreateSerializer, IncidentSerializer
+from .services import security_service
 
 
 # --------------------------------------------------------------------------- #

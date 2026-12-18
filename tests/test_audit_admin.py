@@ -43,27 +43,46 @@ def test_admin_endpoints_require_staff(alice_client, admin_client):
 def test_admin_approves_when_ai_down(alice, bob, alice_client, admin_client, fake_ai):
     fake_ai.available = False
     tx = transfer(alice_client, alice[1], bob[1], "40.00").data
-    assert tx["status"] == TransactionStatus.PENDING_ANALYSIS
+    assert tx["status"] == "PENDING_ANALYSIS"
 
-    pending = admin_client.get("/api/admin/transactions?status=PENDING_ANALYSIS")
-    assert pending.data["count"] == 1
-    approved = admin_client.post(f"/api/admin/transactions/{tx['id']}/approve", {"reason": "IA en panne, vérifié par téléphone"}, format="json")
-    assert approved.status_code == 200
-    assert approved.data["status"] == TransactionStatus.COMPLETED
+    pending = admin_client.get("/api/admin/transactions?status=PENDING_ANALYSIS").json()
+    assert pending["total"] == 1 and pending["items"][0]["id"] == tx["id"]
+    approved = admin_client.post(f"/api/admin/transactions/{tx['id']}/intervene",
+                                 {"decision": "APPROVE", "reason": "IA en panne, vérifié par téléphone"}, format="json")
+    assert approved.status_code == 200, approved.content
+    assert approved.data["status"] == "EXECUTED"
     from apps.accounts.models import Account
 
     assert Account.objects.get(pk=alice[1].pk).balance == Decimal("9960.00")
     assert AuditLog.objects.filter(action="TRANSFER_ADMIN_APPROVED").exists()
+    again = admin_client.post(f"/api/admin/transactions/{tx['id']}/intervene",
+                              {"decision": "APPROVE", "reason": "double clic"}, format="json")
+    assert again.status_code == 409  # déjà exécutée : aucune double exécution
 
 
 def test_admin_reject_and_account_status(alice, bob, alice_client, admin_client, fake_ai):
+    from .conftest import tx_of
+
     fake_ai.available = False
-    tx = transfer(alice_client, alice[1], bob[1], "40.00").data
-    rejected = admin_client.post(f"/api/admin/transactions/{tx['id']}/reject", {"reason": "Suspect"}, format="json")
-    assert rejected.data["status"] == TransactionStatus.REJECTED
+    response = transfer(alice_client, alice[1], bob[1], "40.00")
+    rejected = admin_client.post(f"/api/admin/transactions/{response.data['id']}/intervene",
+                                 {"decision": "REJECT", "reason": "Suspect"}, format="json")
+    assert rejected.data["status"] == "REJECTED"
+    assert tx_of(response).status == TransactionStatus.REJECTED
 
     blocked = admin_client.post(f"/api/admin/accounts/{alice[1].pk}/status", {"status": "BLOCKED", "reason": "Fraude"}, format="json")
     assert blocked.data["status"] == "BLOCKED"
+
+
+def test_legacy_uuid_approve_route_still_works(alice, bob, alice_client, admin_client, fake_ai):
+    from .conftest import tx_of
+
+    fake_ai.available = False
+    tx = tx_of(transfer(alice_client, alice[1], bob[1], "40.00"))
+    response = admin_client.post(f"/api/admin/transactions/{tx.pk}/approve", {"reason": "ok"}, format="json")
+    assert response.status_code == 200
+    tx.refresh_from_db()
+    assert tx.status == TransactionStatus.COMPLETED
 
 
 def test_outbox_retries_when_ai_down(alice, service_client, admin_client, fake_ai):
