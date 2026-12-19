@@ -234,7 +234,11 @@ def run_fraud_analysis(tx: Transaction) -> Transaction:
         decision=result.decision, risk_score=result.risk_score, risk_level=result.risk_level,
         request_payload=payload, response_payload=result.raw, latency_ms=int((time.monotonic() - started) * 1000),
     )
-    return apply_fraud_decision(tx.pk, result)
+    decision_started = time.monotonic()
+    outcome = apply_fraud_decision(tx.pk, result)
+    logger.info("transaction_timing reference=%s ai_ms=%.2f decision_db_notifications_ms=%.2f",
+                tx.reference, (decision_started-started)*1000, (time.monotonic()-decision_started)*1000)
+    return outcome
 
 
 def _handle_ai_unavailable(tx_id, error: str) -> Transaction:
