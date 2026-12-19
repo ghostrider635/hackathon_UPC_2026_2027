@@ -74,6 +74,13 @@ Puis : `python manage.py check --deploy --fail-level ERROR` doit retourner 0 pro
   (`SELF_REGISTRATION_ENABLED=false`) ; le compte créé a un solde nul.
 - **Ajout de bénéficiaire** : soumis à la garde anti-énumération (API6) ; événement `BENEFICIARY_ADDED` ; l'âge du
   bénéficiaire est transmis à l'IA (`beneficiary_added_hours_ago`).
+- **Exercice de cyber-résilience (`apps/web_api/resilience.py`)** : `POST /api/demo/exercises/{scénario}/run`
+  enchaîne trois phases sur la sandbox — *Red* rejoue une attaque contrôlée via les services réels, *Blue*
+  **observe** la réponse défensive déjà produite (événements, décisions IA, actions de confinement, incidents) et
+  émet des recommandations **soumises à revue humaine**, *Purple* rejoue un virement légitime pour prouver la
+  non-régression puis calcule MTTD, MTTR et un score de résilience transparent. Aucun outil offensif n'est piloté,
+  aucune cible hors sandbox, aucun correctif ni fichier modifié automatiquement. Comme tout `/api/demo/*`, la surface
+  est absente hors `DEMO_MODE`.
 - **Mode démo** : `/api/demo/*` répond `404` hors `DEMO_MODE`, exige une session, n'efface jamais l'audit ;
   `DEMO_MODE` avec `DJANGO_DEBUG=false` bloque le démarrage (`E010`).
 

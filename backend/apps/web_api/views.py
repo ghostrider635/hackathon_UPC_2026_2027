@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from django.db.models import Q
+from django.http import JsonResponse
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -200,7 +201,9 @@ class TransactionRecoveryView(ClientView):
         if not IDEMPOTENCY_KEY.fullmatch(key):
             raise BusinessRuleError("Invalid idempotency key", code="IDEMPOTENCY_KEY_REQUIRED")
         tx = p.transaction_queryset().filter(initiated_by=request.user, idempotency_key=key).first()
-        return Response(p.present_transaction(tx, self.customer) if tx else None)
+        if tx is None:  # JSON `null` explicite (Response(None) rendrait un corps vide sans Content-Type)
+            return JsonResponse(None, safe=False)
+        return Response(p.present_transaction(tx, self.customer))
 
 
 class _DebitView(ClientView):

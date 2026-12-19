@@ -76,6 +76,20 @@ Pour travailler **sans l'Ordinateur 2**, deux options :
 - `AI_MODE=http` + `AI_BASE_URL=http://localhost:5001` + `python tools/mock_ai_server.py --auto-act` : simulateur HTTP
   qui rappelle aussi `/api/actions/execute`, pour démontrer la boucle agentique complète.
 
+### Centre SOC — cyber-résilience (Red → Blue → Purple)
+
+Dans l'espace administrateur, l'onglet **Cyber-résilience** (`/admin/resilience`, actif en mode démo) lance un exercice
+qui enchaîne trois phases sur la sandbox et n'affiche **que** ce qui s'est réellement produit :
+
+- **Red** rejoue une attaque contrôlée (scénarios et services réels) ;
+- **Blue** observe la réponse défensive déjà produite — événements, décisions des agents, actions de confinement,
+  incidents — et propose des recommandations **soumises à revue humaine** (aucun correctif automatique) ;
+- **Purple** rejoue un virement légitime pour prouver la non-régression, puis calcule MTTD, MTTR et un score de résilience.
+
+Les décisions des agents (`fraud_agent` / `cyber_agent`) proviennent de l'IA. En `AI_MODE=mock` (in-process), les
+décisions et incidents s'affichent ; pour voir aussi les **actions de confinement exécutées** (colonne Blue), lancer
+l'IA en HTTP avec rappel : `AI_MODE=http` + `python tools/mock_ai_server.py --auto-act`.
+
 ### Tests & sécurité
 
 ```bash

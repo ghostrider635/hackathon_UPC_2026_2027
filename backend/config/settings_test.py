@@ -27,3 +27,6 @@ DJANGO_ADMIN_ENABLED = True
 API_THROTTLE_RATES = {scope: "10000/minute" for scope in API_THROTTLE_RATES}  # noqa: F405
 AI_CIRCUIT_FAILURE_THRESHOLD = 0  # disjoncteur IA désactivé par défaut en test
 ADMIN_ALLOWED_IPS = []
+# Indépendants du `.env` du développeur (activés explicitement par les tests qui en ont besoin)
+DEMO_MODE = False
+SELF_REGISTRATION_ENABLED = True
