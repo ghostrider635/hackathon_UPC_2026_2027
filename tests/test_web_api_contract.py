@@ -164,6 +164,18 @@ class TestClient:
         check(response.json(), TX, "transfer")
         assert response.json()["beneficiary_id"] and response.json()["holder_name"] == "Bob"
 
+    def test_recover_transfer_after_timeout_is_scoped_to_initiator(self, alice, bob, alice_client):
+        key = "WEB-recover-0001"
+        created = transfer(alice_client, alice[1], bob[1], "5.00", key=key)
+        recovered = alice_client.get("/api/client/transactions/recover", HTTP_IDEMPOTENCY_KEY=key)
+        assert recovered.status_code == 200
+        check(recovered.json(), TX, "recover")
+        assert recovered.json()["id"] == created.json()["id"]
+        # API1 : la clé d'idempotence d'autrui ne révèle rien
+        bob_client = client_for("bob", ip="10.0.0.20")
+        assert bob_client.get("/api/client/transactions/recover", HTTP_IDEMPOTENCY_KEY=key).json() is None
+        assert alice_client.get("/api/client/transactions/recover").status_code == 422
+
     def test_payment_to_referenced_merchant(self, alice, alice_client, fake_ai):
         _, shop = make_customer("snel", "MER-SNEL", "RS-CD-1099-999999-USD", balance="0.00")
         Merchant.objects.create(code="SNEL", name="SNEL – facture électricité", account=shop)

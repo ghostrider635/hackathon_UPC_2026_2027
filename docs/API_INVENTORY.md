@@ -49,6 +49,7 @@
 | `/api/client/sessions` | GET | SessionListView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle |
 | `/api/client/sessions/<uuid:session_id>/revoke` | POST | SessionRevokeView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle |
 | `/api/client/transactions` | GET | TransactionListView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle |
+| `/api/client/transactions/recover` | GET | TransactionRecoveryView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle |
 | `/api/client/transfers` | POST | TransferView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle, TransferThrottle |
 | `/api/client/verifications` | GET | VerificationListView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle |
 | `/api/client/verifications/<uuid:verification_id>/respond` | POST | VerificationRespondView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle, VerificationThrottle |
