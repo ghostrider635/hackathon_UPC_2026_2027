@@ -15,7 +15,7 @@ import {
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { env } from '@/core/infrastructure/env';
-import { ErrorBoundary, Logo, SkeletonRows, cn } from '@/core/presentation';
+import { ErrorBoundary, Logo, SkeletonRows, ThemeToggle, cn } from '@/core/presentation';
 import { useAIHealth, healthLevel } from '@/features/admin-dashboard';
 import { initials, useCurrentUser, useLogout } from '@/features/auth';
 import { DemoPanel } from '@/features/demo-panel';
@@ -51,18 +51,18 @@ function UserChip() {
   return (
     <div className="flex items-center gap-2">
       <span className="hidden text-right text-xs sm:block">
-        <span className="block font-medium text-white">{user?.fullName}</span>
+        <span className="block font-medium text-fg">{user?.fullName}</span>
         <span className="text-muted">{user?.role === 'ADMIN' ? 'Administrateur' : 'Client'}</span>
       </span>
       <span
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-xs font-bold text-ink-950"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold"
         aria-hidden
       >
         {user ? initials(user.fullName) : ''}
       </span>
       <button
         onClick={() => void logout()}
-        className="rounded-xl p-2 text-muted transition-colors hover:bg-ink-800 hover:text-gold"
+        className="rounded-xl p-2 text-muted transition-colors hover:bg-ink-800 hover:text-accent"
         aria-label="Se déconnecter"
       >
         <LogOut className="h-5 w-5" />
@@ -84,7 +84,7 @@ function Page() {
 const linkCls = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors duration-150',
-    isActive ? 'bg-gold font-semibold text-ink-950' : 'text-muted hover:bg-ink-800 hover:text-white',
+    isActive ? 'bg-gold font-semibold text-on-gold' : 'text-muted hover:bg-ink-800 hover:text-fg',
   );
 
 /** Espace client : mobile-first, barre de navigation basse. */
@@ -93,7 +93,7 @@ export function ClientLayout() {
     <div className="min-h-screen pb-20 lg:pb-0">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-gold focus:px-3 focus:py-2 focus:text-ink-950"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-gold focus:px-3 focus:py-2 focus:text-on-gold"
       >
         Aller au contenu
       </a>
@@ -108,6 +108,7 @@ export function ClientLayout() {
             ))}
           </nav>
           <div className="flex items-center gap-1">
+            <ThemeToggle />
             <NotificationBell to="/app/security" />
             <UserChip />
           </div>
@@ -130,7 +131,7 @@ export function ClientLayout() {
                 className={({ isActive }) =>
                   cn(
                     'flex flex-col items-center gap-1 py-2.5 text-[11px] transition-colors',
-                    isActive ? 'text-gold' : 'text-muted',
+                    isActive ? 'text-accent' : 'text-muted',
                   )
                 }
               >
@@ -149,9 +150,7 @@ export function ClientLayout() {
 function AIDot() {
   const q = useAIHealth();
   const level = q.data ? healthLevel(q.data) : 'unknown';
-  const cls = { up: 'bg-success', degraded: 'bg-warning', down: 'bg-danger', unknown: 'bg-neutral-500' }[
-    level
-  ];
+  const cls = { up: 'bg-success', degraded: 'bg-warning', down: 'bg-danger', unknown: 'bg-muted' }[level];
   const label = {
     up: 'IA opérationnelle',
     degraded: 'IA dégradée',
@@ -163,7 +162,7 @@ function AIDot() {
       className="hidden items-center gap-2 rounded-full border border-ink-700 px-3 py-1 text-xs text-muted sm:flex"
       role="status"
     >
-      <Activity className="h-3.5 w-3.5 text-gold" aria-hidden />
+      <Activity className="h-3.5 w-3.5 text-accent" aria-hidden />
       <span className={cn('h-2 w-2 animate-pulse-dot rounded-full', cls)} aria-hidden />
       {label}
     </span>
@@ -198,6 +197,7 @@ export function AdminLayout() {
             <p className="hidden text-sm text-muted lg:block">Supervision de la sécurité</p>
             <div className="flex items-center gap-3">
               <AIDot />
+              <ThemeToggle />
               <UserChip />
             </div>
           </div>

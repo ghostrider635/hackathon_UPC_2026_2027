@@ -13,6 +13,7 @@ auth_patterns = [
 
 client_patterns = [
     path("accounts", v.AccountListView.as_view(), name="accounts"),
+    path("transactions/recover", v.TransactionRecoveryView.as_view(), name="transaction-recover"),
     path("transactions", v.TransactionListView.as_view(), name="transactions"),
     path("transfers", v.TransferView.as_view(), name="transfers"),
     path("payments", v.PaymentView.as_view(), name="payments"),

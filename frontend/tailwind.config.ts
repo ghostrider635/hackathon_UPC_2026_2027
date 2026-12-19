@@ -1,30 +1,39 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Design system RAWSECURE — noir et jaune.
- * Les mêmes valeurs sont exposées en variables CSS dans src/index.css.
+ * Design system RAWSECURE — noir et jaune, en thème sombre ou clair.
+ * Chaque couleur pointe vers une variable CSS (canaux RVB) définie dans src/index.css :
+ * le thème clair redéfinit les variables, les classes restent les mêmes.
  */
+const v = (name: string) => `rgb(var(--rs-${name}) / <alpha-value>)`;
+
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         ink: {
-          950: '#0A0A0A', // fond
-          900: '#141414', // cartes
-          800: '#1F1F1F', // surfaces élevées
-          700: '#2A2A2A', // bordures
+          950: v('bg'), // fond
+          900: v('card'), // cartes
+          800: v('raised'), // surfaces élevées
+          700: v('border'), // bordures
         },
+        fg: v('text'), // texte principal
+        muted: v('text-muted'), // texte secondaire
         gold: {
-          DEFAULT: '#FFD400',
-          hover: '#E6BF00',
-          soft: '#FFF3A3',
+          DEFAULT: v('gold'), // fonds et bordures jaunes (identiques dans les deux thèmes)
+          hover: v('gold-hover'),
+          soft: v('gold-soft'),
         },
-        muted: '#A3A3A3',
-        success: '#22C55E',
-        warning: '#F59E0B',
-        danger: '#EF4444',
-        critical: '#DC2626',
+        accent: {
+          DEFAULT: v('accent'), // texte jaune : jaune sur noir, or foncé sur blanc (contraste AA)
+          soft: v('accent-soft'),
+        },
+        'on-gold': v('on-gold'), // texte posé sur un fond jaune
+        success: v('success'),
+        warning: v('warning'),
+        danger: v('danger'),
+        critical: v('critical'),
       },
       fontFamily: {
         sans: ['Inter', 'Plus Jakarta Sans', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
@@ -32,11 +41,14 @@ export default {
       },
       borderRadius: { card: '14px' },
       boxShadow: {
-        glow: '0 0 0 3px rgba(255, 212, 0, 0.25)',
-        card: '0 1px 0 rgba(255,255,255,0.03) inset, 0 10px 30px -12px rgba(0,0,0,0.6)',
+        glow: '0 0 0 3px rgb(var(--rs-gold) / 0.25)',
+        card: 'var(--rs-shadow-card)',
       },
       keyframes: {
-        'fade-in': { from: { opacity: '0', transform: 'translateY(4px)' }, to: { opacity: '1', transform: 'none' } },
+        'fade-in': {
+          from: { opacity: '0', transform: 'translateY(4px)' },
+          to: { opacity: '1', transform: 'none' },
+        },
         shimmer: { '100%': { transform: 'translateX(100%)' } },
         'pulse-dot': { '0%,100%': { opacity: '1' }, '50%': { opacity: '0.35' } },
       },

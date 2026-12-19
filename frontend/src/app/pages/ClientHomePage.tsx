@@ -64,7 +64,7 @@ export function ClientHomePage() {
               to={to}
               variant="secondary"
               className="h-auto flex-col gap-1.5 py-3 text-xs sm:text-sm"
-              icon={<Icon className="h-5 w-5 text-gold" aria-hidden />}
+              icon={<Icon className="h-5 w-5 text-accent" aria-hidden />}
             >
               {label}
             </ButtonLink>

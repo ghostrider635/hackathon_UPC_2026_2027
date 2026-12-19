@@ -23,7 +23,7 @@ function Countdown({ expiresAt }: { expiresAt: Date }) {
     <span
       className={cn(
         'num inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold',
-        urgent ? 'border-danger/50 text-danger' : 'border-gold/40 text-gold',
+        urgent ? 'border-danger/50 text-danger' : 'border-gold/40 text-accent',
       )}
       role="timer"
       aria-label={`Expire dans ${formatCountdown(left)}`}
@@ -88,7 +88,7 @@ function StepUpDialog({
           e.preventDefault();
         }}
       >
-        <p className="text-sm text-neutral-300">
+        <p className="text-sm text-fg/80">
           {deny
             ? 'Vous déclarez ne pas être à l’origine de cette opération. Elle sera annulée et nos agents renforceront la protection de votre compte.'
             : 'Vous confirmez être à l’origine de cette opération.'}
@@ -127,13 +127,13 @@ export function VerificationCard({ request }: { request: VerificationRequest }) 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs text-muted">Opération à vérifier · {formatDateTime(request.createdAt)}</p>
-          <p className="num mt-1 text-2xl font-semibold text-gold">{tx ? formatMoney(tx.amount) : '—'}</p>
+          <p className="num mt-1 text-2xl font-semibold text-accent">{tx ? formatMoney(tx.amount) : '—'}</p>
           <p className="mt-0.5 text-sm">{tx?.counterparty}</p>
         </div>
         {actionable ? <Countdown expiresAt={request.expiresAt} /> : <StatusBadge status={request.status} />}
       </div>
       {tx?.aiReason && (
-        <p className="mt-3 rounded-lg border border-ink-700 bg-ink-950 p-3 text-xs text-neutral-300">
+        <p className="mt-3 rounded-lg border border-ink-700 bg-ink-950 p-3 text-xs text-fg/80">
           Motif de l’alerte : {tx.aiReason}
         </p>
       )}

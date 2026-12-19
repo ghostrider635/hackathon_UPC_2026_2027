@@ -43,7 +43,7 @@ export const toast = {
 const icons = { success: CheckCircle2, info: Info, warning: AlertTriangle, danger: ShieldAlert };
 const toneCls: Record<ToastTone, string> = {
   success: 'text-success',
-  info: 'text-gold',
+  info: 'text-accent',
   warning: 'text-warning',
   danger: 'text-danger',
 };
@@ -70,7 +70,7 @@ export function Toaster() {
             </div>
             <button
               onClick={() => dismiss(t.id)}
-              className="text-muted hover:text-white"
+              className="text-muted hover:text-fg"
               aria-label="Fermer la notification"
             >
               <X className="h-4 w-4" />

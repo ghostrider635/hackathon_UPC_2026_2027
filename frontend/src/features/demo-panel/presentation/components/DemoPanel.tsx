@@ -18,7 +18,7 @@ import { SCENARIOS, type ScenarioId, type ScenarioResult } from '../../domain/en
 import { useAiAvailability, useResetDemo, useRunScenario } from '../../application/hooks/useDemo';
 
 const stepIcon = { done: CheckCircle2, info: Info, warning: TriangleAlert };
-const stepTone = { done: 'text-success', info: 'text-gold', warning: 'text-warning' };
+const stepTone = { done: 'text-success', info: 'text-accent', warning: 'text-warning' };
 
 /** Volet repliable des scénarios de démonstration (VITE_DEMO_MODE=true). */
 export function DemoPanel({ isAdmin }: { isAdmin: boolean }) {
@@ -48,7 +48,7 @@ export function DemoPanel({ isAdmin }: { isAdmin: boolean }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="demo-panel"
-        className="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full border border-gold/60 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-gold shadow-card transition-colors hover:bg-ink-800 lg:bottom-5"
+        className="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-full border border-gold/60 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-accent shadow-card transition-colors hover:bg-ink-800 lg:bottom-5"
       >
         <FlaskConical className="h-4 w-4" aria-hidden /> Démo
       </button>
@@ -65,7 +65,7 @@ export function DemoPanel({ isAdmin }: { isAdmin: boolean }) {
             </div>
             <button
               onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-muted hover:text-white"
+              className="rounded-lg p-1 text-muted hover:text-fg"
               aria-label="Fermer le panneau"
             >
               <X className="h-5 w-5" />
@@ -82,26 +82,26 @@ export function DemoPanel({ isAdmin }: { isAdmin: boolean }) {
                   run.variables === s.id && run.isPending && 'border-gold',
                 )}
               >
-                <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold text-xs font-bold text-ink-950">
+                <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold text-xs font-bold text-on-gold">
                   {s.number}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{s.title}</span>
                   <span className="block text-xs text-muted">{s.description}</span>
-                  <span className="mt-1 block text-[11px] text-gold-soft">{s.expected}</span>
+                  <span className="mt-1 block text-[11px] text-accent-soft">{s.expected}</span>
                 </span>
-                <Play className="mt-1 h-4 w-4 shrink-0 text-muted group-hover:text-gold" aria-hidden />
+                <Play className="mt-1 h-4 w-4 shrink-0 text-muted group-hover:text-accent" aria-hidden />
               </button>
             ))}
 
             {result && (
               <section className="rounded-xl border border-gold/40 bg-gold/5 p-3" aria-live="polite">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold">Déroulé</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-accent">Déroulé</p>
                 <ol className="space-y-1.5">
                   {result.steps.map((st, i) => {
                     const Icon = stepIcon[st.status];
                     return (
-                      <li key={i} className="flex gap-2 text-xs text-neutral-200">
+                      <li key={i} className="flex gap-2 text-xs text-fg/90">
                         <Icon
                           className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', stepTone[st.status])}
                           aria-hidden
@@ -115,7 +115,7 @@ export function DemoPanel({ isAdmin }: { isAdmin: boolean }) {
                   <Link
                     to={`/admin/incidents/${encodeURIComponent(result.incidentId)}`}
                     onClick={() => setOpen(false)}
-                    className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-gold hover:text-gold-soft"
+                    className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:text-accent-soft"
                   >
                     Suivre l’incident {result.incidentId} <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
@@ -173,7 +173,7 @@ export function DemoPanel({ isAdmin }: { isAdmin: boolean }) {
           })
         }
       >
-        <p className="text-sm text-neutral-300">
+        <p className="text-sm text-fg/80">
           Toutes les données de démonstration reviennent à leur état initial et vous serez déconnecté.
         </p>
       </ConfirmDialog>

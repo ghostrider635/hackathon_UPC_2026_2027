@@ -37,7 +37,7 @@ export function RegisterPage() {
       {registerMutation.isError && (
         <p
           role="alert"
-          className="mt-4 rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-neutral-200"
+          className="mt-4 rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-fg/90"
         >
           {errorMessage(registerMutation.error)}
         </p>
@@ -78,7 +78,7 @@ export function RegisterPage() {
           error={formState.errors.confirm?.message}
         />
         <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" className="mt-0.5 accent-[#FFD400]" {...register('terms')} />
+          <input type="checkbox" className="mt-0.5 accent-gold" {...register('terms')} />
           J’accepte les conditions générales et la politique de confidentialité de RawSecure.
         </label>
         {formState.errors.terms && <p className="text-xs text-danger">{formState.errors.terms.message}</p>}
@@ -94,7 +94,7 @@ export function RegisterPage() {
       </form>
       <p className="mt-6 text-center text-sm text-muted">
         Déjà client ?{' '}
-        <Link to="/login" className="font-medium text-gold hover:text-gold-soft">
+        <Link to="/login" className="font-medium text-accent hover:text-accent-soft">
           Se connecter
         </Link>
       </p>

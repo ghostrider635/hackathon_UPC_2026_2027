@@ -193,6 +193,16 @@ class TransactionListView(ClientView):
         return Response(_page(_filter_transactions(qs, params), params, self.customer))
 
 
+class TransactionRecoveryView(ClientView):
+    """Read-only reconciliation scoped to the authenticated initiator."""
+    def get(self, request):
+        key = request.headers.get("Idempotency-Key", "")
+        if not IDEMPOTENCY_KEY.fullmatch(key):
+            raise BusinessRuleError("Invalid idempotency key", code="IDEMPOTENCY_KEY_REQUIRED")
+        tx = p.transaction_queryset().filter(initiated_by=request.user, idempotency_key=key).first()
+        return Response(p.present_transaction(tx, self.customer) if tx else None)
+
+
 class _DebitView(ClientView):
     throttle_classes = [IdentityRateThrottle, TransferThrottle]  # OWASP API6 : flux sensible
 

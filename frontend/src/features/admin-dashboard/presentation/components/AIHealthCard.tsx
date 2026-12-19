@@ -7,7 +7,7 @@ const LEVEL: Record<HealthLevel, { label: string; dot: string; text: string }> =
   up: { label: 'Opérationnel', dot: 'bg-success', text: 'text-success' },
   degraded: { label: 'Dégradé', dot: 'bg-warning', text: 'text-warning' },
   down: { label: 'Indisponible', dot: 'bg-danger', text: 'text-danger' },
-  unknown: { label: 'Inconnu', dot: 'bg-neutral-500', text: 'text-muted' },
+  unknown: { label: 'Inconnu', dot: 'bg-muted', text: 'text-muted' },
 };
 
 /** Disponibilité du moteur IA (latence, dernier contrôle). */
@@ -26,7 +26,7 @@ export function AIHealthCard() {
     <Card className="p-4" aria-live="polite">
       <div className="flex items-center justify-between text-xs text-muted">
         <span className="flex items-center gap-2">
-          <Cpu className="h-4 w-4 text-gold" aria-hidden /> Moteur IA
+          <Cpu className="h-4 w-4 text-accent" aria-hidden /> Moteur IA
         </span>
         <span className="flex items-center gap-1.5">
           <span className={cn('h-2 w-2 animate-pulse-dot rounded-full', level.dot)} aria-hidden />

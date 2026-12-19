@@ -61,7 +61,7 @@ export function SecurityCenterPage() {
             onClick={() => setTab(t.id)}
             className={cn(
               'flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors duration-150',
-              tab === t.id ? 'bg-gold font-semibold text-ink-950' : 'text-muted hover:text-white',
+              tab === t.id ? 'bg-gold font-semibold text-on-gold' : 'text-muted hover:text-fg',
             )}
           >
             {t.label}
@@ -69,7 +69,7 @@ export function SecurityCenterPage() {
               <span
                 className={cn(
                   'num rounded-full px-1.5 text-[11px] font-bold',
-                  tab === t.id ? 'bg-ink-950 text-gold' : 'bg-gold text-ink-950',
+                  tab === t.id ? 'bg-ink-950 text-accent' : 'bg-gold text-on-gold',
                 )}
               >
                 {counts[t.id]}

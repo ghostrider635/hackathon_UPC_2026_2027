@@ -18,7 +18,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         aria-label="Chargement de la session"
       >
         <Logo />
-        <Loader2 className="h-5 w-5 animate-spin text-gold" aria-hidden />
+        <Loader2 className="h-5 w-5 animate-spin text-accent" aria-hidden />
       </div>
     );
   }

@@ -17,10 +17,10 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      <div className="mb-1 rounded-full border border-ink-700 bg-ink-800 p-3 text-gold">
+      <div className="mb-1 rounded-full border border-ink-700 bg-ink-800 p-3 text-accent">
         {icon ?? <Inbox className="h-5 w-5" aria-hidden />}
       </div>
-      <p className="text-sm font-medium text-white">{title}</p>
+      <p className="text-sm font-medium text-fg">{title}</p>
       {description && <p className="max-w-sm text-xs text-muted">{description}</p>}
       {action}
     </div>
@@ -33,7 +33,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       <div className="rounded-full border border-danger/40 bg-danger/10 p-3 text-danger">
         <AlertTriangle className="h-5 w-5" aria-hidden />
       </div>
-      <p className="text-sm font-medium text-white">Impossible de charger les données</p>
+      <p className="text-sm font-medium text-fg">Impossible de charger les données</p>
       <p className="max-w-sm text-xs text-muted">{errorMessage(error)}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" icon={<RotateCw className="h-3.5 w-3.5" />} onClick={onRetry}>

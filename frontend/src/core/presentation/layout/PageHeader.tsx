@@ -34,8 +34,8 @@ export function StatTile({
   tone?: 'default' | 'gold' | 'danger' | 'success' | 'warning';
 }) {
   const valueCls = {
-    default: 'text-white',
-    gold: 'text-gold',
+    default: 'text-fg',
+    gold: 'text-accent',
     danger: 'text-danger',
     success: 'text-success',
     warning: 'text-warning',
@@ -44,7 +44,7 @@ export function StatTile({
     <div className="rounded-card border border-ink-700 bg-ink-900 p-4 transition-colors duration-200 hover:border-ink-700/80 hover:bg-ink-800/60">
       <div className="flex items-center justify-between text-xs text-muted">
         <span>{label}</span>
-        {icon && <span className="text-gold">{icon}</span>}
+        {icon && <span className="text-accent">{icon}</span>}
       </div>
       <p className={`num mt-2 text-2xl font-semibold tracking-tight ${valueCls}`}>{value}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}

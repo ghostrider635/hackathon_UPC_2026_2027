@@ -5,9 +5,9 @@ import { restrictionsOf } from '../../domain/rules/account-rules';
 
 const icons = { info: Info, warning: ShieldAlert, critical: ShieldX };
 const tones = {
-  info: 'border-gold/30 bg-gold/5 text-gold-soft',
-  warning: 'border-warning/40 bg-warning/10 text-neutral-200',
-  critical: 'border-critical/50 bg-critical/15 text-neutral-200',
+  info: 'border-gold/30 bg-gold/5 text-accent-soft',
+  warning: 'border-warning/40 bg-warning/10 text-fg/90',
+  critical: 'border-critical/50 bg-critical/15 text-fg/90',
 };
 
 /** Restrictions de sécurité actives sur l'ensemble des comptes. */
@@ -17,7 +17,7 @@ export function RestrictionsPanel({ accounts }: { accounts: readonly Account[] }
   );
   if (restrictions.length === 0) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5 text-sm text-neutral-200">
+      <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/5 p-3.5 text-sm text-fg/90">
         <ShieldCheck className="h-5 w-5 shrink-0 text-success" aria-hidden />
         Aucune restriction de sécurité : vos comptes fonctionnent normalement.
       </div>
@@ -35,7 +35,7 @@ export function RestrictionsPanel({ accounts }: { accounts: readonly Account[] }
           >
             <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
             <div>
-              <p className="text-sm font-medium text-white">{r.title}</p>
+              <p className="text-sm font-medium text-fg">{r.title}</p>
               <p className="mt-0.5 text-xs leading-relaxed">{r.description}</p>
             </div>
           </li>

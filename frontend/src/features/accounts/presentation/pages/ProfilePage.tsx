@@ -28,7 +28,7 @@ export function ProfilePage() {
         <Card>
           <CardBody className="flex items-center gap-4">
             <div
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-gold text-lg font-bold text-ink-950"
+              className="flex h-14 w-14 items-center justify-center rounded-full bg-gold text-lg font-bold text-on-gold"
               aria-hidden
             >
               {user ? initials(user.fullName) : <UserRound />}

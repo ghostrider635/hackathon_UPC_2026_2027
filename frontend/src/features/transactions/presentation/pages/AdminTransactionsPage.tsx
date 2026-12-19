@@ -74,7 +74,7 @@ function InterventionDialog({
     >
       <div className="space-y-3 text-sm">
         <p>
-          <span className="num font-semibold text-gold">{formatMoney(target.tx.amount)}</span> —{' '}
+          <span className="num font-semibold text-accent">{formatMoney(target.tx.amount)}</span> —{' '}
           {target.tx.holderName ?? ''} → {target.tx.counterparty}
         </p>
         {target.decision === 'APPROVE' && (
@@ -129,7 +129,7 @@ function AdminTransactionTable({
             <tr key={tx.id} className="border-b border-ink-700/60 transition-colors hover:bg-ink-800/50">
               <td className="whitespace-nowrap px-5 py-3 text-muted">{formatDateTime(tx.createdAt)}</td>
               <td className="px-5 py-3">
-                <button className="text-left font-medium hover:text-gold" onClick={() => onSelect(tx)}>
+                <button className="text-left font-medium hover:text-accent" onClick={() => onSelect(tx)}>
                   {tx.holderName ?? '—'}
                 </button>
                 <p className="num text-xs text-muted">{tx.id}</p>

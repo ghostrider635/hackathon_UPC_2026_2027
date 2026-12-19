@@ -75,7 +75,7 @@ export function IncidentsPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                          <span className="num text-gold">{i.id}</span> {i.type.replace(/_/g, ' ')}
+                          <span className="num text-accent">{i.id}</span> {i.type.replace(/_/g, ' ')}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted">
                           {i.userName ?? 'Source externe'} · {formatRelative(i.createdAt)} · {i.actionsCount}{' '}
@@ -149,14 +149,14 @@ export function IncidentDetailPage() {
                 {d.incident.aiReason && (
                   <Card>
                     <CardHeader title="Synthèse des agents" />
-                    <CardBody className="text-sm text-neutral-300">{d.incident.aiReason}</CardBody>
+                    <CardBody className="text-sm text-fg/80">{d.incident.aiReason}</CardBody>
                   </Card>
                 )}
                 {d.transaction && (
                   <Card>
                     <CardHeader title="Transaction liée" />
                     <CardBody className="space-y-1 text-sm">
-                      <p className="num text-xl font-semibold text-gold">
+                      <p className="num text-xl font-semibold text-accent">
                         {formatMoney(d.transaction.amount)}
                       </p>
                       <p>
@@ -184,7 +184,7 @@ export function IncidentDetailPage() {
                             <p className="truncate text-xs text-muted">
                               {agentLabel(a.agent)} · {a.targetType} {a.targetId}
                             </p>
-                            <p className="text-xs text-neutral-300">{a.message}</p>
+                            <p className="text-xs text-fg/80">{a.message}</p>
                           </div>
                           <StatusBadge status={a.status} />
                         </li>
@@ -210,7 +210,7 @@ export function IncidentDetailPage() {
                 })
               }
             >
-              <p className="text-sm text-neutral-300">
+              <p className="text-sm text-fg/80">
                 Les restrictions appliquées aux comptes restent en place jusqu’à une revue manuelle.
               </p>
             </ConfirmDialog>
@@ -271,7 +271,7 @@ export function AgentActionsPage() {
                       <td className="px-5 py-3">
                         <Link
                           to={`/admin/incidents/${encodeURIComponent(a.incidentId)}`}
-                          className="num text-gold hover:text-gold-soft"
+                          className="num text-accent hover:text-accent-soft"
                         >
                           {a.incidentId}
                         </Link>

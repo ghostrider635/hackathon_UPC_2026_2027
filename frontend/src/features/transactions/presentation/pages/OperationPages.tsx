@@ -1,5 +1,6 @@
+import { http } from '@/core/infrastructure/http-client';
 import { ArrowLeft, History, ShieldQuestion } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorMessage, type Money } from '@/core/domain';
 import {
   AsyncContent,
@@ -32,6 +33,29 @@ interface Pending<V> {
   source: SourceAccountOption;
   idempotencyKey: string;
   label: string;
+}
+
+function PendingRecovery() {
+  const [pending, setPending] = useState(() => localStorage.getItem('rawsecure.pending-operation'));
+  const [resolved, setResolved] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    let alive = true;
+    const check = async () => {
+      try {
+        const { data } = await http().get('/api/client/transactions/recover', { headers: { 'Idempotency-Key': pending } });
+        if (data && alive) {
+          localStorage.removeItem('rawsecure.pending-operation');
+          setResolved(true); setPending(null);
+        }
+      } catch { /* Leave recovery pending, including after login changes. */ }
+    };
+    void check();
+    const timer = setInterval(() => void check(), 5000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [pending]);
+  if (!pending && !resolved) return null;
+  return <div role="status">{resolved ? 'Transaction retrouvée : consultez son statut dans l’historique avant toute nouvelle opération.' : 'Transaction en cours de vérification'} <ButtonLink to="/app/history">Historique</ButtonLink></div>;
 }
 
 function ResultActions({ tx, again }: { tx: Transaction; again: () => void }) {
@@ -87,6 +111,7 @@ export function TransferPage() {
 
   return (
     <>
+      <PendingRecovery />
       <PageHeader
         title="Virement"
         subtitle="Chaque virement est analysé par nos agents de sécurité avant tout débit."
@@ -154,7 +179,7 @@ export function TransferPage() {
       >
         {pending && (
           <div className="space-y-3 text-sm">
-            <p className="num text-3xl font-semibold text-gold">{formatMoney(pending.amount)}</p>
+            <p className="num text-3xl font-semibold text-accent">{formatMoney(pending.amount)}</p>
             <p>
               <span className="text-muted">Vers :</span> {pending.label}
             </p>
@@ -169,9 +194,9 @@ export function TransferPage() {
             {transfer.isError && (
               <p
                 role="alert"
-                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-neutral-200"
+                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-fg/90"
               >
-                {errorMessage(transfer.error)} — vous pouvez réessayer sans risque de double débit.
+                {errorMessage(transfer.error)}
               </p>
             )}
           </div>
@@ -211,6 +236,7 @@ export function PaymentPage() {
 
   return (
     <>
+      <PendingRecovery />
       <PageHeader title="Paiement" subtitle="Réglez vos factures et vos achats en toute sécurité." />
       <Card className="max-w-2xl">
         <CardBody>
@@ -261,7 +287,7 @@ export function PaymentPage() {
       >
         {pending && (
           <div className="space-y-3 text-sm">
-            <p className="num text-3xl font-semibold text-gold">{formatMoney(pending.amount)}</p>
+            <p className="num text-3xl font-semibold text-accent">{formatMoney(pending.amount)}</p>
             <p>
               <span className="text-muted">À :</span> {pending.label}
             </p>
@@ -273,7 +299,7 @@ export function PaymentPage() {
             {payment.isError && (
               <p
                 role="alert"
-                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-neutral-200"
+                className="rounded-lg border border-danger/40 bg-danger/10 p-2.5 text-xs text-fg/90"
               >
                 {errorMessage(payment.error)}
               </p>

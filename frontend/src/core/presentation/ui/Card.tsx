@@ -24,9 +24,9 @@ export function CardHeader({
   return (
     <div className="flex items-start justify-between gap-3 border-b border-ink-700 px-5 py-4">
       <div className="flex min-w-0 items-center gap-3">
-        {icon && <span className="text-gold">{icon}</span>}
+        {icon && <span className="text-accent">{icon}</span>}
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-white">{title}</h2>
+          <h2 className="truncate text-sm font-semibold text-fg">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
         </div>
       </div>

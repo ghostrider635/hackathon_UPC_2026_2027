@@ -28,7 +28,7 @@ export const env = Object.freeze({
   apiBaseUrl: parsed.data.VITE_API_BASE_URL ?? '',
   useMocks,
   demoMode: parsed.data.VITE_DEMO_MODE,
-  apiTimeoutMs: parsed.data.VITE_API_TIMEOUT_MS ?? 15000,
+  apiTimeoutMs: parsed.data.VITE_API_TIMEOUT_MS ?? 150000,
 });
 
 export type Env = typeof env;
