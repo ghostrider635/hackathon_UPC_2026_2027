@@ -5,6 +5,7 @@ import { AdminDashboardPage } from '@/features/admin-dashboard';
 import { GuestOnly, LoginPage, ProtectedRoute, RegisterPage, type DemoAccountHint } from '@/features/auth';
 import { BeneficiariesPage } from '@/features/beneficiaries';
 import { AgentActionsPage, IncidentDetailPage, IncidentsPage } from '@/features/incidents';
+import { ResiliencePage } from '@/features/resilience';
 import { SecurityCenterPage } from '@/features/security-center';
 import { AdminTransactionsPage, HistoryPage, PaymentPage, TransferPage } from '@/features/transactions';
 import { AdminLayout, ClientLayout } from './layouts/Layouts';
@@ -59,6 +60,7 @@ export function createRoutes(demoAccounts: readonly DemoAccountHint[]): RouteObj
         { path: 'incidents', element: <IncidentsPage /> },
         { path: 'incidents/:id', element: <IncidentDetailPage /> },
         { path: 'actions', element: <AgentActionsPage /> },
+        { path: 'resilience', element: <ResiliencePage /> },
       ],
     },
     {

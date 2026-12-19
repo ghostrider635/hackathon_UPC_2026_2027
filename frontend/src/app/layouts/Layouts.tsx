@@ -5,6 +5,7 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  Radar,
   ReceiptText,
   ShieldAlert,
   ShieldCheck,
@@ -43,6 +44,7 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/admin/transactions', label: 'Transactions', icon: Wallet },
   { to: '/admin/incidents', label: 'Incidents', icon: ShieldAlert },
   { to: '/admin/actions', label: 'Actions des agents', icon: Bot },
+  { to: '/admin/resilience', label: 'Cyber-résilience', icon: Radar },
 ];
 
 function UserChip() {

@@ -19,6 +19,11 @@ import {
   MockIncidentRepository,
 } from '@/features/incidents';
 import {
+  HttpResilienceRepository,
+  MockResilienceRepository,
+  ResilienceRepositoryToken,
+} from '@/features/resilience';
+import {
   HttpSecurityRepository,
   MockSecurityRepository,
   SecurityRepositoryToken,
@@ -48,6 +53,7 @@ export function createContainer(useMocks: boolean = env.useMocks): Container {
       .register(SecurityRepositoryToken, new MockSecurityRepository())
       .register(DashboardRepositoryToken, new MockDashboardRepository())
       .register(IncidentRepositoryToken, new MockIncidentRepository())
+      .register(ResilienceRepositoryToken, new MockResilienceRepository())
       .register(DemoRepositoryToken, new MockDemoRepository());
   }
   return c
@@ -59,5 +65,6 @@ export function createContainer(useMocks: boolean = env.useMocks): Container {
     .register(SecurityRepositoryToken, new HttpSecurityRepository())
     .register(DashboardRepositoryToken, new HttpDashboardRepository())
     .register(IncidentRepositoryToken, new HttpIncidentRepository())
+    .register(ResilienceRepositoryToken, new HttpResilienceRepository())
     .register(DemoRepositoryToken, new HttpDemoRepository());
 }
