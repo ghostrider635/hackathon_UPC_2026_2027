@@ -7,6 +7,7 @@ import {
   MonitorSmartphone,
   ShieldAlert,
   ShieldQuestion,
+  Smartphone,
   WifiOff,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -26,6 +27,7 @@ import {
   groupDevices,
   isForeignSession,
   notificationSeverity,
+  isSimProtectionActive,
   pendingVerifications,
   unreadCount,
 } from '../../domain/rules/security-rules';
@@ -33,6 +35,7 @@ import {
   useMarkRead,
   useNotifications,
   useRevokeSession,
+  useSimStatus,
   useSystemStatus,
   useVerifications,
 } from '../../application/hooks/useSecurity';
@@ -199,6 +202,44 @@ export function AIStatusBanner() {
         nouvelles opérations sont placées en attente d’analyse : votre compte n’est pas débité tant que
         l’analyse n’a pas abouti.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Alerte d'échange de carte SIM : arnaque très répandue en RDC où le fraudeur obtient un duplicata
+ * de la SIM pour recevoir les SMS et codes du client. Invisible si le backend ne fournit pas le signal.
+ */
+export function SimSwapBanner() {
+  const q = useSimStatus();
+  const sim = q.data;
+  if (!isSimProtectionActive(sim)) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 border-b border-danger/40 bg-danger/10 px-4 py-3 text-sm text-fg/90 sm:px-6"
+    >
+      <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden />
+      <div className="min-w-0 flex-1 space-y-1">
+        <p>
+          <span className="font-semibold text-danger">Changement de carte SIM détecté</span> sur votre numéro
+          {sim.phoneMasked ? (
+            <span className="num"> {sim.phoneMasked}</span>
+          ) : null} ({formatRelative(sim.changedAt)}).
+        </p>
+        <p>
+          Par précaution, vos opérations sont surveillées de près jusqu’au{' '}
+          <span className="num font-medium">{formatDateTime(sim.protectedUntil)}</span> et peuvent vous être
+          soumises pour confirmation.{' '}
+          <strong className="text-fg">
+            Si vous n’avez pas changé de SIM, contactez votre agence immédiatement
+          </strong>{' '}
+          : quelqu’un essaie peut-être de recevoir vos codes de confirmation.
+        </p>
+      </div>
+      <Link to="/app/security" className="shrink-0 text-xs font-semibold text-accent hover:text-accent-soft">
+        Mes appareils →
+      </Link>
     </div>
   );
 }

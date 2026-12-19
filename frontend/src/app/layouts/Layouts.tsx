@@ -20,7 +20,7 @@ import { ErrorBoundary, Logo, SkeletonRows, ThemeToggle, cn } from '@/core/prese
 import { useAIHealth, healthLevel } from '@/features/admin-dashboard';
 import { initials, useCurrentUser, useLogout } from '@/features/auth';
 import { DemoPanel } from '@/features/demo-panel';
-import { AIStatusBanner, NotificationBell } from '@/features/security-center';
+import { AIStatusBanner, NotificationBell, SimSwapBanner } from '@/features/security-center';
 
 interface NavItem {
   to: string;
@@ -116,6 +116,7 @@ export function ClientLayout() {
           </div>
         </div>
         <AIStatusBanner />
+        <SimSwapBanner />
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
         <Page />

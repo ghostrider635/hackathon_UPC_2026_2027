@@ -95,3 +95,26 @@ describe('backend simulé — scénarios du cahier des charges', () => {
     expect(db.accounts.find((a) => a.id === 'ACC-GMBUYI-USD')?.balance).toBe('15000.00');
   });
 });
+
+describe('backend simulé — échange de carte SIM (contexte RDC)', () => {
+  it('8. bloque le fraudeur malgré une IP locale et relie le virement à l’alerte SIM', () => {
+    const r = runScenario(db, 'sim-swap');
+    const tx = db.transactions.find((t) => t.id === r.transaction_id);
+    expect(tx?.status).not.toBe('EXECUTED');
+    expect(tx?.ai_reason).toMatch(/carte SIM changée récemment/);
+    // L'alerte SIM ouvre un incident, requalifié en attaque combinée quand le virement y est corrélé.
+    const simEvent = db.events.find((e) => e.event_type === 'SIM_SWAP');
+    const incident = db.incidents.find((i) => i.id === simEvent?.incident_id);
+    expect(incident?.user_id).toBe(DEMO_CLIENT_ID);
+    expect(tx?.incident_id).toBe(incident?.id);
+    expect(db.accounts.find((a) => a.user_id === DEMO_CLIENT_ID && a.currency === 'USD')?.balance).toBe(
+      '15000.00',
+    );
+  });
+
+  it('marque la cliente comme ayant changé de SIM, sans toucher aux autres clients', () => {
+    runScenario(db, 'sim-swap');
+    const users = db.users.filter((u) => u.sim_changed_at);
+    expect(users.map((u) => u.id)).toEqual([DEMO_CLIENT_ID]);
+  });
+});

@@ -3,6 +3,7 @@ import { mockApi } from '@/mocks';
 import type {
   ClientResponse,
   SecurityNotification,
+  SimStatus,
   SystemStatus,
   UserSession,
   VerificationRequest,
@@ -11,11 +12,18 @@ import type { SecurityRepository } from '../domain/repositories/security.reposit
 import {
   NotificationListDtoSchema,
   SessionListDtoSchema,
+  SimStatusDtoSchema,
   SystemStatusDtoSchema,
   VerificationDtoSchema,
   VerificationListDtoSchema,
 } from './dto/security.dto';
-import { toNotification, toSession, toSystemStatus, toVerification } from './mappers/security.mapper';
+import {
+  toNotification,
+  toSession,
+  toSimStatus,
+  toSystemStatus,
+  toVerification,
+} from './mappers/security.mapper';
 
 export class MockSecurityRepository implements SecurityRepository {
   async notifications(): Promise<SecurityNotification[]> {
@@ -46,5 +54,9 @@ export class MockSecurityRepository implements SecurityRepository {
   async systemStatus(): Promise<SystemStatus> {
     const data: unknown = await mockApi.system.status();
     return toSystemStatus(parseDto(SystemStatusDtoSchema, data, 'mock system status'));
+  }
+  async simStatus(): Promise<SimStatus | null> {
+    const data: unknown = await mockApi.client.simStatus();
+    return toSimStatus(parseDto(SimStatusDtoSchema, data, 'mock sim status'));
   }
 }

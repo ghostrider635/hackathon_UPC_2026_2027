@@ -17,6 +17,8 @@ export interface UserRec {
   country: string;
   city: string;
   phone: string;
+  /** Dernier échange de carte SIM signalé par l'opérateur (démo). */
+  sim_changed_at?: Iso | null;
   created_at: Iso;
 }
 

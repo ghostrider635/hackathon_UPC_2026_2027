@@ -22,7 +22,7 @@ import {
   formatRelative,
   toast,
 } from '@/core/presentation';
-import { actionLabel, agentLabel } from '../../domain/rules/incident-rules';
+import { actionLabel, agentLabel, incidentTypeLabel } from '../../domain/rules/incident-rules';
 import {
   useAgentActions,
   useIncident,
@@ -75,7 +75,7 @@ export function IncidentsPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                          <span className="num text-accent">{i.id}</span> {i.type.replace(/_/g, ' ')}
+                          <span className="num text-accent">{i.id}</span> {incidentTypeLabel(i.type)}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted">
                           {i.userName ?? 'Source externe'} · {formatRelative(i.createdAt)} · {i.actionsCount}{' '}
@@ -120,7 +120,7 @@ export function IncidentDetailPage() {
           <>
             <PageHeader
               title={`Incident ${d.incident.id}`}
-              subtitle={`${d.incident.type.replace(/_/g, ' ')} · ouvert le ${formatDateTime(d.incident.createdAt)}${d.incident.userName ? ` · ${d.incident.userName}` : ''}`}
+              subtitle={`${incidentTypeLabel(d.incident.type)} · ouvert le ${formatDateTime(d.incident.createdAt)}${d.incident.userName ? ` · ${d.incident.userName}` : ''}`}
               actions={
                 <>
                   <RiskBadge level={d.incident.severity} />

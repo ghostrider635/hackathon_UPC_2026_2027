@@ -168,6 +168,31 @@ La liste des **appareils** est déduite des sessions (regroupement par `device_i
 ```
 `available: false` affiche le bandeau « Moteur IA indisponible ». `null` signifie « état inconnu ».
 
+### `GET /api/client/security/sim-status` — échange de carte SIM (à implémenter côté backend)
+Arnaque très répandue en RDC : le fraudeur obtient un duplicata de la carte SIM du client chez l'opérateur
+pour recevoir ses SMS et codes de confirmation. Le signal vient de l'opérateur (ex. API « SIM Swap » de la
+GSMA Open Gateway / CAMARA, proposée par Orange, Airtel ou Vodacom).
+
+```json
+{
+  "phone_masked": "+243 81 *** **01",
+  "sim_changed_at": "2026-12-19T09:00:00+00:00",
+  "protection_until": "2026-12-22T09:00:00+00:00"
+}
+```
+- `phone_masked` : **toujours masqué**, jamais le numéro complet. `null` si aucun numéro n'est connu.
+- `sim_changed_at` : dernier échange signalé, ou `null`.
+- `protection_until` : fin de la surveillance renforcée décidée par la banque (le frontend utilise 72 h en simulation), ou `null`.
+- Dates ISO 8601 **avec fuseau**.
+
+Tant que `now < protection_until`, l'espace client affiche un bandeau rouge « Changement de carte SIM détecté ».
+**Tant que cette route n'existe pas (réponse `404`), le frontend n'affiche rien et ne signale aucune erreur.**
+
+Côté agents, il est attendu (même logique que le backend simulé du frontend) :
+1. un événement de sécurité `SIM_SWAP` transmis au `cyber_agent` → incident de type `SIM_SWAP` (libellé « Échange de carte SIM ») ;
+2. pendant la période de protection, le `fraud_agent` ajoute le motif `CHANGEMENT_SIM_RECENT` (déjà traduit par le frontend : « Carte SIM changée récemment : technique classique pour détourner les codes de confirmation ») ;
+3. une notification au client et à l'administrateur.
+
 ## 4. Espace administrateur (rôle `ADMIN`, sinon `403`)
 
 ### `GET /api/admin/stats`
@@ -244,7 +269,11 @@ Autorisé seulement si la transaction est en `PENDING_ANALYSIS` ou `SUSPENDED`, 
 | POST | `/api/demo/ai-availability` | `{ "available": false }` | `{ "ai_available": false }` |
 | POST | `/api/demo/reset` | aucun | ignorée |
 
-`{id}` ∈ `normal | suspicious | brute-force | sql-injection | adaptive | combined | contest`.
+`{id}` ∈ `normal | suspicious | brute-force | sql-injection | adaptive | combined | contest | sim-swap`.
+
+`sim-swap` (à ajouter côté backend) : l'opérateur signale un échange de SIM sur le compte de démonstration, puis un
+virement de 2 500 USD vers un nouveau bénéficiaire est tenté depuis une IP de Kinshasa (`41.x`) et un nouvel appareil.
+Résultat attendu : virement non exécuté, motif `CHANGEMENT_SIM_RECENT`, incident relié à l'alerte SIM.
 
 ## 6. Ce que le frontend n'envoie jamais
 

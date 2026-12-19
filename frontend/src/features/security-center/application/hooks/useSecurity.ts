@@ -11,6 +11,7 @@ export const securityKeys = {
   sessions: ['security', 'sessions'] as const,
   verifications: ['security', 'verifications'] as const,
   status: ['system', 'status'] as const,
+  sim: ['security', 'sim'] as const,
 };
 
 export function useNotifications() {
@@ -87,4 +88,15 @@ export function useCountdown(expiresAt: Date): number {
     return () => clearInterval(t);
   }, [expiresAt]);
   return left;
+}
+
+/** Interrogé régulièrement : l'alerte doit apparaître dès que l'opérateur signale l'échange. */
+export function useSimStatus() {
+  const repo = useInject(SecurityRepositoryToken);
+  return useQuery({
+    queryKey: securityKeys.sim,
+    queryFn: () => repo.simStatus(),
+    refetchInterval: 15000,
+    retry: false,
+  });
 }

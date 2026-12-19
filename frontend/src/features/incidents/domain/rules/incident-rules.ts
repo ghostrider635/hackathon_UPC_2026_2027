@@ -17,6 +17,21 @@ export function actionLabel(type: string): string {
   return isOneOf(SECURITY_ACTION_TYPES, type) ? ACTION_LABELS[type] : type;
 }
 
+const INCIDENT_TYPE_LABELS: Record<string, string> = {
+  BRUTE_FORCE: 'Force brute',
+  SQL_INJECTION: 'Injection SQL',
+  SESSION_HIJACK: 'Vol de session',
+  ACCOUNT_TAKEOVER_SUSPECTED: 'Prise de contrôle du compte',
+  SIM_SWAP: 'Échange de carte SIM',
+  PRIVILEGE_ESCALATION: 'Accès non autorisé',
+  FRAUD_SUSPECTED: 'Fraude suspectée',
+  FRAUD_CONFIRMED: 'Fraude confirmée',
+};
+
+export function incidentTypeLabel(type: string): string {
+  return INCIDENT_TYPE_LABELS[type] ?? type.replace(/_/g, ' ');
+}
+
 export const DECISION_LABELS: Record<AgentDecision, string> = {
   ALLOW: 'Autoriser',
   SUSPEND: 'Suspendre',

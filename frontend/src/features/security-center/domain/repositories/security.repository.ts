@@ -1,6 +1,7 @@
 import type {
   ClientResponse,
   SecurityNotification,
+  SimStatus,
   SystemStatus,
   UserSession,
   VerificationRequest,
@@ -16,4 +17,6 @@ export interface SecurityRepository {
   /** Réponse du client, authentifiée par une vérification renforcée (mot de passe). */
   respond(id: string, response: ClientResponse, password: string): Promise<VerificationRequest>;
   systemStatus(): Promise<SystemStatus>;
+  /** État de la carte SIM signalé par l'opérateur ; null si le backend ne fournit pas encore ce signal. */
+  simStatus(): Promise<SimStatus | null>;
 }

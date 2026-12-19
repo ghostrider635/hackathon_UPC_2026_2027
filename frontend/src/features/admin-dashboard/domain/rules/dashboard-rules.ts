@@ -25,6 +25,7 @@ const ATTACK_LABELS: Record<string, string> = {
   SQL_INJECTION: 'Injection SQL',
   SESSION_HIJACK: 'Vol de session',
   ACCOUNT_TAKEOVER_SUSPECTED: 'Prise de contrôle',
+  SIM_SWAP: 'Échange de carte SIM',
   PRIVILEGE_ESCALATION: 'Accès non autorisé',
   COMBINED_ATTACK: 'Attaque combinée',
   FRAUD_SUSPECTED: 'Fraude suspectée',

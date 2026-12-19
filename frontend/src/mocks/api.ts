@@ -16,6 +16,7 @@ import {
   nowIso,
   respondVerification,
   setAiAvailability,
+  SIM_PROTECTION_MS,
   usdCents,
 } from './engine';
 import { runScenario, type ScenarioId } from './scenarios';
@@ -56,6 +57,13 @@ async function call<T>(handler: (db: MockDb) => T, opts: { auth?: boolean } = {}
   } finally {
     saveDb(db);
   }
+}
+
+/** « +243 81 000 0001 » → « +243 81 *** **01 » : le numéro complet ne quitte jamais la banque. */
+function maskPhone(phone: string): string | null {
+  const d = phone.replace(/\D/g, '');
+  if (d.length < 7) return null;
+  return `+${d.slice(0, 3)} ${d.slice(3, 5)} *** **${d.slice(-2)}`;
 }
 
 const auth = (db: MockDb) => authenticate(db, tokenStore.get());
@@ -277,6 +285,19 @@ export const mockApi = {
           if (n.user_id === uid) n.is_read = true;
         });
         return { status: 'ok' };
+      }),
+    /** GET /api/client/security/sim-status : signal opérateur (simulé), numéro toujours masqué. */
+    simStatus: () =>
+      call((db) => {
+        const { user } = auth(db);
+        const changed = user.sim_changed_at ?? null;
+        return {
+          phone_masked: maskPhone(user.phone),
+          sim_changed_at: changed,
+          protection_until: changed
+            ? new Date(new Date(changed).getTime() + SIM_PROTECTION_MS).toISOString()
+            : null,
+        };
       }),
     sessions: () =>
       call((db) => {

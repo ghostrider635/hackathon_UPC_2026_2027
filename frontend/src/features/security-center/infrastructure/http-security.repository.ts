@@ -1,8 +1,10 @@
+import { isAppError } from '@/core/domain';
 import { http } from '@/core/infrastructure/http-client';
 import { parseDto } from '@/core/infrastructure/validate';
 import type {
   ClientResponse,
   SecurityNotification,
+  SimStatus,
   SystemStatus,
   UserSession,
   VerificationRequest,
@@ -11,12 +13,19 @@ import type { SecurityRepository } from '../domain/repositories/security.reposit
 import {
   NotificationListDtoSchema,
   SessionListDtoSchema,
+  SimStatusDtoSchema,
   SystemStatusDtoSchema,
   VerificationDtoSchema,
   VerificationListDtoSchema,
   type VerificationResponseRequestDto,
 } from './dto/security.dto';
-import { toNotification, toSession, toSystemStatus, toVerification } from './mappers/security.mapper';
+import {
+  toNotification,
+  toSession,
+  toSimStatus,
+  toSystemStatus,
+  toVerification,
+} from './mappers/security.mapper';
 
 const id = (v: string) => encodeURIComponent(v);
 
@@ -52,5 +61,15 @@ export class HttpSecurityRepository implements SecurityRepository {
   async systemStatus(): Promise<SystemStatus> {
     const { data } = await http().get<unknown>('/api/system/status');
     return toSystemStatus(parseDto(SystemStatusDtoSchema, data, 'GET /api/system/status'));
+  }
+  async simStatus(): Promise<SimStatus | null> {
+    try {
+      const { data } = await http().get<unknown>('/api/client/security/sim-status');
+      return toSimStatus(parseDto(SimStatusDtoSchema, data, 'GET /api/client/security/sim-status'));
+    } catch (e) {
+      // Signal opérateur pas encore exposé par ce backend : la fonction reste simplement invisible.
+      if (isAppError(e) && e.kind === 'NOT_FOUND') return null;
+      throw e;
+    }
   }
 }

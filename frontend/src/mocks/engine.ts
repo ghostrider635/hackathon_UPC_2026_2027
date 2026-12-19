@@ -21,6 +21,9 @@ import type {
 } from './types';
 
 export const nowIso = (): string => new Date().toISOString();
+/** Période de protection renforcée après un échange de carte SIM. */
+export const SIM_PROTECTION_MS = 72 * 3600_000;
+
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
 export const toCents = (s: string): number => Math.round(Number(s) * 100);
 export const fromCents = (c: number): string => (c / 100).toFixed(2);
@@ -505,6 +508,15 @@ function cyberAgent(db: MockDb, ev: EventRec): void {
           actions: ['MONITOR_ACCOUNT', 'NOTIFY_CLIENT'],
         };
       break;
+    case 'SIM_SWAP':
+      verdict = {
+        threat: 'SIM_SWAP',
+        risk: 'HIGH',
+        reason:
+          'Carte SIM du client remplacée chez l’opérateur : risque de détournement des SMS et codes de confirmation',
+        actions: ['MONITOR_ACCOUNT', 'NOTIFY_CLIENT', 'NOTIFY_ADMIN'],
+      };
+      break;
     case 'SESSION_ANOMALY':
       verdict = {
         threat: 'SESSION_HIJACK',
@@ -751,6 +763,10 @@ function fraudAgent(db: MockDb, tx: TxRec, session: SessionRec | undefined) {
       i.transaction_id === null,
   );
 
+  const owner = userById(db, userId);
+  const simChangedAt = owner?.sim_changed_at ? new Date(owner.sim_changed_at).getTime() : 0;
+  const recentSim = simChangedAt > 0 && Date.now() - simChangedAt < SIM_PROTECTION_MS;
+
   let score = 0;
   const reasons: string[] = [];
   if (usual > 0 && amount > usual * 10) {
@@ -775,6 +791,10 @@ function fraudAgent(db: MockDb, tx: TxRec, session: SessionRec | undefined) {
   if (acc && amount > toCents(acc.balance) * 0.5) {
     score += 10;
     reasons.push('plus de 50 % du solde');
+  }
+  if (recentSim) {
+    score += 35;
+    reasons.push('carte SIM changée récemment');
   }
   if (cyber) {
     score += 50;

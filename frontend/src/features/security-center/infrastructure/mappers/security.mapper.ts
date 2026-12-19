@@ -1,11 +1,18 @@
 import { moneyFromDecimal } from '@/core/domain';
 import type {
   SecurityNotification,
+  SimStatus,
   SystemStatus,
   UserSession,
   VerificationRequest,
 } from '../../domain/entities/security';
-import type { NotificationDto, SessionDto, SystemStatusDto, VerificationDto } from '../dto/security.dto';
+import type {
+  NotificationDto,
+  SessionDto,
+  SimStatusDto,
+  SystemStatusDto,
+  VerificationDto,
+} from '../dto/security.dto';
 
 export const toNotification = (d: NotificationDto): SecurityNotification => ({
   id: d.id,
@@ -54,4 +61,12 @@ export const toSystemStatus = (d: SystemStatusDto): SystemStatus => ({
   aiAvailable: d.ai_engine.available,
   aiLatencyMs: d.ai_engine.latency_ms ?? null,
   checkedAt: d.ai_engine.last_checked ? new Date(d.ai_engine.last_checked) : null,
+});
+
+const dateOrNull = (v: string | null | undefined): Date | null => (v ? new Date(v) : null);
+
+export const toSimStatus = (d: SimStatusDto): SimStatus => ({
+  phoneMasked: d.phone_masked ?? null,
+  changedAt: dateOrNull(d.sim_changed_at),
+  protectedUntil: dateOrNull(d.protection_until),
 });

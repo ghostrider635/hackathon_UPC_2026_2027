@@ -69,3 +69,15 @@ export interface SystemStatus {
   readonly aiLatencyMs: number | null;
   readonly checkedAt: Date | null;
 }
+
+/**
+ * Échange de carte SIM (« SIM swap ») : un fraudeur obtient un duplicata de la SIM du client
+ * chez l'opérateur pour recevoir ses SMS et codes de confirmation. Signal fourni par l'opérateur.
+ */
+export interface SimStatus {
+  /** Numéro masqué (ex. « +243 81 *** **01 »), jamais le numéro complet. */
+  readonly phoneMasked: string | null;
+  readonly changedAt: Date | null;
+  /** Fin de la période de protection renforcée décidée par la banque. */
+  readonly protectedUntil: Date | null;
+}

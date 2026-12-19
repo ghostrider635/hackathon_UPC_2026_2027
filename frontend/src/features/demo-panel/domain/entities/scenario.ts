@@ -6,6 +6,7 @@ export const SCENARIO_IDS = [
   'adaptive',
   'combined',
   'contest',
+  'sim-swap',
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -29,7 +30,7 @@ export interface ScenarioResult {
   readonly transactionId: string | null;
 }
 
-/** Les 7 scénarios du cahier des charges (section 12). */
+/** Les 7 scénarios du cahier des charges (section 12), plus l'échange de carte SIM (contexte RDC). */
 export const SCENARIOS: readonly Scenario[] = [
   {
     id: 'normal',
@@ -79,5 +80,12 @@ export const SCENARIOS: readonly Scenario[] = [
     title: 'Contestation client',
     description: 'Le client conteste une opération via son application.',
     expected: 'DENIED → session d’origine révoquée, compte surveillé',
+  },
+  {
+    id: 'sim-swap',
+    number: 8,
+    title: 'Échange de carte SIM',
+    description: 'Un fraudeur obtient un duplicata de la SIM puis vide le compte.',
+    expected: 'SIM_SWAP → alerte client + virement bloqué malgré une IP locale',
   },
 ];

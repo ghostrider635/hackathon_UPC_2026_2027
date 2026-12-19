@@ -1,4 +1,4 @@
-/** Les 7 scénarios de démonstration du cahier des charges, joués contre la banque simulée. */
+/** Les scénarios de démonstration du cahier des charges, joués contre la banque simulée. */
 import { AppError, randomUuid } from '@/core/domain';
 import { createTransaction, logEvent, login, respondVerification, userById } from './engine';
 import { DEMO_CLIENT_ID, SECOND_CLIENT_ID } from './seed';
@@ -12,7 +12,8 @@ export type ScenarioId =
   | 'sql-injection'
   | 'adaptive'
   | 'combined'
-  | 'contest';
+  | 'contest'
+  | 'sim-swap';
 type Step = { label: string; status: 'done' | 'info' | 'warning' };
 export interface ScenarioRun {
   scenario_id: ScenarioId;
@@ -302,6 +303,64 @@ export function runScenario(db: MockDb, id: ScenarioId): ScenarioRun {
       steps.push({
         label: 'Défense coordonnée : rejet, révocation de la session, restriction du compte, notifications',
         status: 'done',
+      });
+      return out(tx.incident_id, tx.id);
+    }
+    case 'sim-swap': {
+      // 1. L'opérateur signale le remplacement de la SIM (le fraudeur a obtenu un duplicata en agence).
+      client.sim_changed_at = new Date().toISOString();
+      const phone = `${client.phone.slice(0, 7)} *** **${client.phone.slice(-2)}`;
+      steps.push({
+        label: `L’opérateur signale un changement de carte SIM sur le numéro de Grâce Mbuyi (${phone})`,
+        status: 'info',
+      });
+      logEvent(db, 'SIM_SWAP', {
+        userId: DEMO_CLIENT_ID,
+        ip: '41.243.0.1',
+        details: 'Changement de carte SIM signalé par l’opérateur',
+        severity: 'HIGH',
+      });
+      steps.push({
+        label:
+          'cyber_agent : SIM_SWAP → surveillance renforcée 72 h, cliente alertée par e-mail et dans l’application',
+        status: 'done',
+      });
+      // 2. Le fraudeur reçoit désormais les SMS : il se connecte depuis Kinshasa, une IP locale insoupçonnable.
+      const fraudster = sessionFor(db, DEMO_CLIENT_ID, {
+        ip: '41.243.88.14',
+        device: `DEV-SIM-${db.seq}`,
+        label: 'Application mobile · Android (nouveau téléphone)',
+      });
+      const dest = db.accounts.find((a) => a.user_id === 'USR-FMWAMBA' && a.currency === 'USD');
+      if (!dest) throw new AppError('NOT_FOUND', 'Compte destinataire introuvable.');
+      const benId = newBeneficiary(db, 'Fiston Mwamba', dest.id, fraudster);
+      steps.push({
+        label:
+          'Le fraudeur, qui reçoit maintenant les SMS de Grâce, tente 2 500 USD vers un nouveau bénéficiaire depuis Kinshasa',
+        status: 'info',
+      });
+      const tx = createTransaction(db, client, fraudster, {
+        account_id: usdAccount(db).id,
+        beneficiary_id: benId,
+        merchant: null,
+        amount: '2500.00',
+        currency: 'USD',
+        description: 'Remboursement',
+        type: 'TRANSFER',
+        idempotency_key: `DEMO-${randomUuid()}`,
+      });
+      steps.push({
+        label: `fraud_agent : ${tx.ai_decision ?? '—'} · risque ${tx.risk_level ?? '—'} · ${tx.ai_reason ?? ''}`,
+        status: 'done',
+      });
+      steps.push({
+        label: statusLine(
+          tx.status,
+          tx.status === 'EXECUTED'
+            ? 'compte débité'
+            : 'aucun débit : l’IP locale n’a pas suffi à tromper les agents',
+        ),
+        status: tx.status === 'EXECUTED' ? 'warning' : 'done',
       });
       return out(tx.incident_id, tx.id);
     }

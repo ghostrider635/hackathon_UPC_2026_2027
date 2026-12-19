@@ -67,6 +67,14 @@ export const SystemStatusDtoSchema = z.object({
 });
 export type SystemStatusDto = z.infer<typeof SystemStatusDtoSchema>;
 
+/** GET /api/client/security/sim-status (voir docs/API_CONTRACT_FRONTEND.md). */
+export const SimStatusDtoSchema = z.object({
+  phone_masked: zDisplayText().nullish(),
+  sim_changed_at: z.string().datetime({ offset: true }).nullish(),
+  protection_until: z.string().datetime({ offset: true }).nullish(),
+});
+export type SimStatusDto = z.infer<typeof SimStatusDtoSchema>;
+
 export interface VerificationResponseRequestDto {
   response: 'CONFIRMED' | 'DENIED';
   password: string;

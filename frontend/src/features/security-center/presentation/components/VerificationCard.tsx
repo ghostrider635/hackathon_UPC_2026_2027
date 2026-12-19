@@ -1,7 +1,7 @@
 import { Clock, ShieldCheck, ShieldX } from 'lucide-react';
 import { useState } from 'react';
 import { zPassword } from '@/core/application/validation';
-import { errorMessage } from '@/core/domain';
+import { errorMessage, explainReasons } from '@/core/domain';
 import {
   Button,
   ConfirmDialog,
@@ -115,6 +115,7 @@ function StepUpDialog({
 export function VerificationCard({ request }: { request: VerificationRequest }) {
   const [response, setResponse] = useState<ClientResponse | null>(null);
   const tx = request.transaction;
+  const reasons = explainReasons(tx?.aiReason);
   const actionable = isActionable(request);
   return (
     <article
@@ -132,10 +133,18 @@ export function VerificationCard({ request }: { request: VerificationRequest }) 
         </div>
         {actionable ? <Countdown expiresAt={request.expiresAt} /> : <StatusBadge status={request.status} />}
       </div>
-      {tx?.aiReason && (
-        <p className="mt-3 rounded-lg border border-ink-700 bg-ink-950 p-3 text-xs text-fg/80">
-          Motif de l’alerte : {tx.aiReason}
-        </p>
+      {reasons.length > 0 && (
+        <div className="mt-3 rounded-lg border border-ink-700 bg-ink-950 p-3 text-xs text-fg/80">
+          <p className="mb-1 font-medium text-muted">Pourquoi nous vous demandons de confirmer :</p>
+          <ul className="space-y-0.5">
+            {reasons.map((r) => (
+              <li key={r.text} className="flex gap-2">
+                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-gold" aria-hidden />
+                {r.text}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {actionable && (
         <div className="mt-4 grid gap-2 sm:grid-cols-2">

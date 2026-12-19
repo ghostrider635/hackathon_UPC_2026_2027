@@ -4,6 +4,7 @@ import {
   formatCountdown,
   groupDevices,
   isActionable,
+  isSimProtectionActive,
   pendingVerifications,
   remainingSeconds,
 } from './security-rules';
@@ -67,5 +68,24 @@ describe('groupDevices', () => {
     expect(phone?.totalSessions).toBe(2);
     expect(phone?.activeSessions).toBe(1);
     expect(phone?.countries).toEqual(['RD Congo', 'Singapour']);
+  });
+});
+
+describe('isSimProtectionActive', () => {
+  const changedAt = new Date(now.getTime() - 3600_000);
+  it('active pendant la fenêtre de protection', () => {
+    const s = {
+      phoneMasked: '+243 81 *** **01',
+      changedAt,
+      protectedUntil: new Date(now.getTime() + 60_000),
+    };
+    expect(isSimProtectionActive(s, now)).toBe(true);
+  });
+  it('inactive une fois la fenêtre écoulée, sans échange ou sans signal du backend', () => {
+    expect(isSimProtectionActive({ phoneMasked: null, changedAt, protectedUntil: now }, now)).toBe(false);
+    expect(isSimProtectionActive({ phoneMasked: null, changedAt: null, protectedUntil: null }, now)).toBe(
+      false,
+    );
+    expect(isSimProtectionActive(null, now)).toBe(false);
   });
 });

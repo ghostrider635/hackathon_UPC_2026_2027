@@ -5,6 +5,7 @@ export type {
   VerificationRequest,
   SystemStatus,
   ClientResponse,
+  SimStatus,
 } from './domain/entities/security';
 export type { SecurityRepository } from './domain/repositories/security.repository';
 export {
@@ -15,12 +16,14 @@ export {
   pendingVerifications,
   notificationSeverity,
   unreadCount,
+  isSimProtectionActive,
 } from './domain/rules/security-rules';
 export { SecurityRepositoryToken } from './application/tokens';
 export {
   useNotifications,
   useVerifications,
   useSystemStatus,
+  useSimStatus,
   securityKeys,
 } from './application/hooks/useSecurity';
 export { HttpSecurityRepository } from './infrastructure/http-security.repository';
@@ -32,4 +35,5 @@ export {
   NotificationBell,
   PendingVerificationsBanner,
   NotificationList,
+  SimSwapBanner,
 } from './presentation/components/SecurityWidgets';

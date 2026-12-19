@@ -1,4 +1,11 @@
-import { gte, isPositive, type AccountStatus, type Money, type TransactionStatus } from '@/core/domain';
+import {
+  explainReasons,
+  gte,
+  isPositive,
+  type AccountStatus,
+  type Money,
+  type TransactionStatus,
+} from '@/core/domain';
 import type { Transaction } from '../entities/transaction';
 
 export type OutcomeKind = 'executed' | 'suspended' | 'verification' | 'rejected' | 'pending' | 'approved';
@@ -75,14 +82,9 @@ export function validateDebit(account: DebitCheckInput, amount: Money): string |
   return null;
 }
 
-/** Découpe un motif IA en éléments lisibles. */
+/** Découpe un motif IA en éléments lisibles (codes du moteur traduits en phrases claires). */
 export function readableReasons(aiReason: string | null): string[] {
-  if (!aiReason) return [];
-  return aiReason
-    .split(/\s·\s|\s\|\s/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  return explainReasons(aiReason).map((e) => e.text);
 }
 
 export const INTERVENABLE_STATUSES: readonly TransactionStatus[] = [

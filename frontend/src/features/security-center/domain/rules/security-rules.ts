@@ -3,6 +3,7 @@ import type {
   NotificationSeverity,
   NotificationType,
   SecurityNotification,
+  SimStatus,
   UserSession,
   VerificationRequest,
 } from '../entities/security';
@@ -90,4 +91,12 @@ export function groupDevices(sessions: readonly UserSession[]): Device[] {
 
 export function isForeignSession(s: Pick<UserSession, 'country'>, homeCountry = 'RD Congo'): boolean {
   return s.country !== homeCountry;
+}
+
+/** La protection renforcée s'applique tant que la fenêtre décidée par la banque n'est pas écoulée. */
+export function isSimProtectionActive(
+  s: SimStatus | null | undefined,
+  now: Date = new Date(),
+): s is SimStatus & { changedAt: Date; protectedUntil: Date } {
+  return !!s?.changedAt && !!s.protectedUntil && s.protectedUntil.getTime() > now.getTime();
 }
