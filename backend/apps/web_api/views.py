@@ -473,3 +473,9 @@ class AdminFeedView(AdminView):
         analyses = (AIAnalysis.objects.filter(succeeded=True).select_related("transaction", "security_event")
                     .order_by("-created_at")[:limit])
         return Response(p.present_decisions(analyses))
+
+
+class AgentMonitorView(AdminView):
+    def get(self, request):
+        from .agent_monitor import snapshot
+        return Response(snapshot())

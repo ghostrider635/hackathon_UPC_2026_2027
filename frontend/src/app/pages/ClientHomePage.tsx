@@ -43,16 +43,16 @@ export function ClientHomePage() {
         <AsyncContent
           query={accounts}
           loading={
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-2 xl:gap-6">
               <AccountCardSkeleton />
               <AccountCardSkeleton />
             </div>
           }
         >
           {(list) => (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-2 xl:gap-6">
               {list.map((a, i) => (
-                <AccountCard key={a.id} account={a} highlight={i === 0} />
+                <AccountCard key={a.id} account={a} highlight={i === 0} holderName={user?.fullName} />
               ))}
             </div>
           )}

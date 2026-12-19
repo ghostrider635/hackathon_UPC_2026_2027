@@ -6,7 +6,13 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  server: { host: true, port: 5173 },
+  server: {
+    host: '0.0.0.0', port: 5173, strictPort: true,
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true, timeout: 150000, proxyTimeout: 150000 },
+      '/health': { target: 'http://127.0.0.1:8000', changeOrigin: true, timeout: 5000, proxyTimeout: 5000 },
+    },
+  },
   build: {
     rollupOptions: {
       output: {

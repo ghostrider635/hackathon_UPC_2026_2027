@@ -140,8 +140,10 @@ def ai_health(*, use_cache: bool = True) -> dict:
         return cached
     started = time.monotonic()
     try:
-        get_ai_client().health()
-        available, error, latency = True, None, int((time.monotonic() - started) * 1000)
+        health = get_ai_client().health()
+        available = health.get('ollama_available', True) is not False
+        error = None if available else 'Ollama ou le modèle est indisponible'
+        latency = int((time.monotonic() - started) * 1000)
     except AIUnavailableError as exc:
         available, error, latency = False, str(exc)[:200], None
     except Exception:  # noqa: BLE001 — l'état IA ne doit jamais casser l'écran

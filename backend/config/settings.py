@@ -1,3 +1,4 @@
+
 """
 SyAnBank — paramètres Django (monolithe modulaire).
 
@@ -224,7 +225,7 @@ REST_FRAMEWORK = {
 }
 
 # CORS — pour le frontend du collègue (dev : Vite/React/Next...)
-CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000")
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000,http://192.168.100.144:5173")
 CORS_ALLOW_HEADERS = (
     "accept",
     "authorization",
