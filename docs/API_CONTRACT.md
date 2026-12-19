@@ -349,7 +349,9 @@ Lecture : tout utilisateur `is_staff`. **Écriture : permission explicite requis
 
 **Mode démo** (`DEMO_MODE=true`, interdit si `DJANGO_DEBUG=false` — check E010) : `POST /api/demo/scenarios/{id}/run`
 (`normal`, `suspicious`, `brute-force`, `sql-injection`, `adaptive`, `combined`, `contest` — exécutés via les vrais
-services), `POST /api/demo/ai-availability` `{available}` (force l'IA hors ligne), `POST /api/demo/reset`
+services), `POST /api/demo/exercises/{id}/run` (exercice de cyber-résilience **Red → Blue → Purple** : rejoue
+l'attaque, observe la réponse défensive réelle, rejoue un parcours légitime, et calcule MTTD / MTTR / score de
+résilience ; aucun outil offensif, aucun correctif automatique), `POST /api/demo/ai-availability` `{available}` (force l'IA hors ligne), `POST /api/demo/reset`
 (déverrouille les personas, conserve l'audit). Hors mode démo : `404`.
 
 Un super-utilisateur a toutes les permissions. `seed_demo` crée `operateur` (groupe « Opérateurs risque ») et `analyste` (lecture seule).

@@ -54,6 +54,7 @@
 | `/api/client/verifications` | GET | VerificationListView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle |
 | `/api/client/verifications/<uuid:verification_id>/respond` | POST | VerificationRespondView | BankSessionAuthentication | IsBankClient | IdentityRateThrottle, VerificationThrottle |
 | `/api/demo/ai-availability` | POST | AIAvailabilityView | BankSessionAuthentication | IsAuthenticated | IdentityRateThrottle |
+| `/api/demo/exercises/<str:scenario_id>/run` | POST | ExerciseRunView | BankSessionAuthentication | IsAuthenticated | IdentityRateThrottle |
 | `/api/demo/reset` | POST | ResetView | BankSessionAuthentication | IsAuthenticated | IdentityRateThrottle |
 | `/api/demo/scenarios/<str:scenario_id>/run` | POST | ScenarioRunView | BankSessionAuthentication | IsAuthenticated | IdentityRateThrottle |
 | `/api/incidents` | POST | ServiceIncidentCreateView | ServiceAPIKeyAuthentication | IsService | IdentityRateThrottle |

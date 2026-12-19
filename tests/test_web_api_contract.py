@@ -382,6 +382,34 @@ class TestDemo:
         if body["transaction_id"]:
             assert Transaction.objects.filter(reference=body["transaction_id"]).exists()
 
+    @pytest.mark.parametrize("scenario", ["normal", "suspicious", "brute-force", "combined", "contest"])
+    def test_resilience_exercise_red_blue_purple(self, demo, scenario):
+        response = demo.post(f"/api/demo/exercises/{scenario}/run")
+        assert response.status_code == 200, response.content
+        body = response.json()
+        # Les trois phases sont présentes, chacune avec son récit.
+        for phase in ("red_teamer", "blue_teamer", "purple_teamer"):
+            assert body[phase]["steps"], phase
+            assert all(s["status"] in {"done", "info", "warning"} for s in body[phase]["steps"])
+        # Blue n'applique jamais de correctif : seulement de l'observation + des recommandations.
+        assert isinstance(body["blue_teamer"]["recommendations"], list)
+        # Purple prouve la non-régression : le parcours légitime reste exécuté.
+        assert body["purple_teamer"]["legitimate_status"] == "EXECUTED"
+        assert Transaction.objects.filter(
+            reference=body["purple_teamer"]["legitimate_transaction_id"]).exists()
+        # Métriques cohérentes.
+        metrics = body["metrics"]
+        assert 0 <= metrics["resilience_score"] <= 100
+        assert metrics["unauthorized_debit"] is False  # aucun débit risqué ne doit passer
+        assert metrics["mttd_seconds"] is None or metrics["mttd_seconds"] >= 0
+
+    def test_resilience_exercise_unknown_scenario_is_404(self, demo):
+        assert demo.post("/api/demo/exercises/does-not-exist/run").status_code == 404
+
+    def test_resilience_exercise_absent_without_demo_mode(self, settings, alice_client):
+        settings.DEMO_MODE = False
+        assert alice_client.post("/api/demo/exercises/normal/run").status_code == 404
+
     def test_ai_availability_toggle_and_reset(self, demo):
         assert demo.post("/api/demo/ai-availability", {"available": False}, format="json").json() == {
             "ai_available": False}

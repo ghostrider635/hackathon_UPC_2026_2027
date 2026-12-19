@@ -2,6 +2,7 @@
 from django.urls import path
 
 from . import demo
+from . import resilience
 from . import views as v
 
 auth_patterns = [
@@ -47,6 +48,7 @@ admin_patterns = [
 
 demo_patterns = [
     path("scenarios/<str:scenario_id>/run", demo.ScenarioRunView.as_view(), name="scenario-run"),
+    path("exercises/<str:scenario_id>/run", resilience.ExerciseRunView.as_view(), name="exercise-run"),
     path("ai-availability", demo.AIAvailabilityView.as_view(), name="ai-availability"),
     path("reset", demo.ResetView.as_view(), name="reset"),
 ]
