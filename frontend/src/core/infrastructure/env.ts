@@ -7,7 +7,7 @@ const boolish = z
   .transform((v) => v === 'true' || v === '1');
 
 const EnvSchema = z.object({
-  VITE_API_BASE_URL: z.string().url().optional(),
+  VITE_API_BASE_URL: z.union([z.literal(''), z.string().url()]).optional(),
   VITE_USE_MOCKS: boolish,
   VITE_DEMO_MODE: boolish,
   VITE_API_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
@@ -20,9 +20,7 @@ if (!parsed.success) {
 }
 
 const useMocks = parsed.data.VITE_USE_MOCKS;
-if (!useMocks && !parsed.data.VITE_API_BASE_URL) {
-  throw new Error('VITE_API_BASE_URL est obligatoire lorsque VITE_USE_MOCKS=false');
-}
+// Empty base URL uses the browser origin and the Vite /api proxy.
 
 export const env = Object.freeze({
   apiBaseUrl: parsed.data.VITE_API_BASE_URL ?? '',

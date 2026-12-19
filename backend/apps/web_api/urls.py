@@ -34,6 +34,7 @@ system_patterns = [
 ]
 
 admin_patterns = [
+    path("agent-monitor", v.AgentMonitorView.as_view(), name="agent-monitor"),
     path("stats", v.StatsView.as_view(), name="web-stats"),
     path("charts", v.ChartsView.as_view(), name="web-charts"),
     path("ai-health", v.AIHealthView.as_view(), name="web-ai-health"),

@@ -1,3 +1,4 @@
+import { AgentJournal } from '../components/AgentJournal';
 import {
   Activity,
   Ban,
@@ -132,6 +133,7 @@ export function AdminDashboardPage() {
         )}
       </AsyncContent>
 
+      <AgentJournal />
       <div className="mt-5 grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-4">
           <AsyncContent query={charts} loading={<Skeleton className="h-80 rounded-card" />}>
